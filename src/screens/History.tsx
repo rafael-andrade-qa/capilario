@@ -7,7 +7,7 @@ import { AccountIcon, CompareIcon, PlusIcon } from '../components/ActionIcons'
 import { PhotoView } from '../components/PhotoView'
 import { HistorySkeleton } from '../components/Skeleton'
 import { SearchField } from '../components/SearchField'
-import { ProductThumb, coverPhoto, productThumbPath } from '../components/ProductThumb'
+import { ProductThumbZoom, coverPhoto, productThumbPath } from '../components/ProductThumb'
 import { DayChips, DayWeather, FinalizationMenu, MomentStrip, dayCover, stagesOf } from '../components/DayParts'
 import { STAGE_LABEL, STAGE_TYPES, brandLabel, finalizationWhen, finalizationsOf, formatTime, productLabel, sortHistory, type Experiment, type Finalization } from '../lib/domain'
 import { href, navigate } from '../lib/router'
@@ -344,9 +344,10 @@ function Shelf({ products, used, urls }: { products: Experiment[]; used: Map<str
             {items.map((p) => {
               const n = used.get(p.id) ?? 0
               return (
-                <li key={p.id}>
-                  <a className="shelf-row" href={href(`/produto/${p.id}`)}>
-                    <ProductThumb experiment={p} urls={urls} className="shelf-thumb" />
+                <li key={p.id} className="shelf-row">
+                  {/* A foto amplia; o resto da linha abre o produto. */}
+                  <ProductThumbZoom experiment={p} urls={urls} className="shelf-thumb" />
+                  <a className="shelf-link" href={href(`/produto/${p.id}`)}>
                     <span className="shelf-text">
                       <span className="shelf-name">{productLabel(p)}</span>
                       <span className="muted small shelf-meta">

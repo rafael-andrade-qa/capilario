@@ -1,8 +1,11 @@
 // Miniatura do produto: a foto da embalagem; "Sem finalizador" usa o ícone padrão;
 // sem foto do produto, a capa de uma etapa (a indicada ou a mais recente).
-import { ANGLES, photoByAngle, publishedStages, type Experiment, type Stage } from '../lib/domain'
+import { useState } from 'react'
+import { ANGLES, brandLabel, photoByAngle, productLabel, publishedStages, type Experiment, type Stage } from '../lib/domain'
+import { useSignedUrls } from '../lib/state'
 import { NaturalHairIcon } from './NaturalHairIcon'
 import { PhotoView } from './PhotoView'
+import { PhotoViewer } from './PhotoViewer'
 
 export function coverPhoto(stage: Stage) {
   for (const a of ANGLES) {
@@ -36,6 +39,46 @@ export function ProductThumb({
   // Produto sem foto da embalagem e sem nenhuma finalização: um frasco no lugar do quadrado vazio.
   if (!path) return <BottleIcon className={className} />
   return <PhotoView className={className} url={urls[path]} alt="" />
+}
+
+/**
+ * Miniatura que amplia: com foto da embalagem, tocar abre a foto inteira no visualizador (para
+ * ler o rótulo); sem foto da embalagem, é só a miniatura.
+ */
+export function ProductThumbZoom({
+  experiment,
+  urls,
+  className,
+}: {
+  experiment: Experiment
+  urls: Record<string, string>
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const thumb = <ProductThumb experiment={experiment} urls={urls} className={className} />
+  if (!experiment.photo_path) return thumb
+  return (
+    <>
+      <button type="button" className="thumb-zoom" onClick={() => setOpen(true)} aria-label={`Ver foto de ${productLabel(experiment)}`}>
+        {thumb}
+      </button>
+      {open && <PackViewer experiment={experiment} path={experiment.photo_path} fallback={urls[experiment.photo_path]} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+function PackViewer({ experiment, path, fallback, onClose }: { experiment: Experiment; path: string; fallback?: string; onClose: () => void }) {
+  // A lista só tem a miniatura; aqui vale a foto original (com a miniatura enquanto carrega).
+  const { urls } = useSignedUrls([path])
+  return (
+    <PhotoViewer
+      photos={[{ key: 'embalagem', label: productLabel(experiment), url: urls[path] ?? fallback, fit: 'contain' }]}
+      index={0}
+      context={brandLabel(experiment) ?? undefined}
+      onIndex={() => {}}
+      onClose={onClose}
+    />
+  )
 }
 
 function BottleIcon({ className }: { className: string }) {

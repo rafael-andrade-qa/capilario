@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DeleteProductDialog } from '../components/DeleteProductDialog'
 import { ProductAbout } from '../components/ProductGuide'
-import { ProductThumb, productThumbPath } from '../components/ProductThumb'
+import { ProductThumbZoom, productThumbPath } from '../components/ProductThumb'
 import { useToast } from '../components/Toasts'
 import { PageHeader } from '../components/PageHeader'
 import { PageSkeleton } from '../components/Skeleton'
@@ -63,7 +63,7 @@ export function ProductInsight({ experimentId }: { experimentId: string }) {
     <main className="page insight-page">
       <PageHeader title={productLabel(experiment)} back={{ label: 'Voltar aos produtos', href: href('/') }} />
       <div className="insight-head">
-        <ProductThumb experiment={experiment} urls={urls} className="insight-pack" />
+        <ProductThumbZoom experiment={experiment} urls={urls} className="insight-pack" />
         <div className="insight-head-text">
           <p className="muted small insight-sub">
             {[brandLabel(experiment), `em ${list.length} ${list.length === 1 ? 'finalização' : 'finalizações'}`].filter(Boolean).join(' · ')}

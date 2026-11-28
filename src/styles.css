@@ -1333,6 +1333,17 @@ button.back {
   position: absolute;
   max-width: none;
 }
+.pv-single .pv-wrap {
+  width: min(calc(100vw - 32px), 440px);
+}
+.pv-single .pv-stage {
+  max-height: calc(100dvh - 170px);
+}
+.pv-slide img.contain {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .pv-slide img.cover {
   width: 100%;
   height: 100%;
@@ -4716,6 +4727,14 @@ body::before {
   gap: 12px;
   min-height: 56px;
   padding: 6px 0;
+}
+.shelf-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: stretch;
   color: var(--text);
   text-decoration: none;
 }
@@ -5090,4 +5109,19 @@ body::before {
 }
 .preview-rule {
   margin: 0 0 16px;
+}
+
+/* Miniatura do produto que amplia ao tocar. */
+.thumb-zoom {
+  flex: none;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 9px;
+  cursor: zoom-in;
+}
+.thumb-zoom:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }

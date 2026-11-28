@@ -215,6 +215,24 @@ test('novo produto com foto da embalagem; registrar a finalização depois', asy
   expect(data!.photo_path).toMatch(/\/produto-/)
   expect(data!.stages).toEqual([])
 
+  // Tocar na foto da embalagem amplia (a foto original, inteira); fechar volta à lista.
+  await card.getByRole('button', { name: 'Ver foto de Máscara Nova' }).click()
+  const viewer = page.getByRole('dialog', { name: 'Foto: Máscara Nova' })
+  await expect(viewer).toBeVisible()
+  await expect(viewer.locator('img')).toHaveAttribute('src', /produto-[^?]*\.(jpg|png|webp)\?/)
+  await expect(viewer.locator('img')).toHaveClass('contain')
+  await expect(viewer).toContainText('Marca Nova')
+  await viewer.getByRole('button', { name: 'Fechar' }).click()
+  await expect(viewer).toHaveCount(0)
+  await expect(card).toBeVisible()
+
+  // Na tela do produto, a foto do topo também amplia.
+  await openProduct(page, 'Máscara Nova')
+  await page.getByRole('button', { name: 'Ver foto de Máscara Nova' }).click()
+  await expect(page.getByRole('dialog', { name: 'Foto: Máscara Nova' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await page.getByRole('link', { name: 'Voltar aos produtos' }).click()
+
   // Registrar depois, pela tela do produto: a rotina já vem com ele.
   await openProduct(page, 'Máscara Nova')
   await page.getByRole('link', { name: 'Nova finalização com Máscara Nova' }).click()

@@ -14,6 +14,8 @@ export interface ViewerPhoto {
   label: string
   url?: string
   crop?: Crop | null
+  /** 'contain': a foto inteira, sem cortar (embalagem de produto). */
+  fit?: 'contain'
 }
 
 function Chevron({ dir }: { dir: 'left' | 'right' }) {
@@ -54,6 +56,9 @@ export function PhotoViewer({
 }) {
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const [view, setView] = useState<View>(NO_ZOOM)
+  // Foto única inteira (embalagem): o quadro toma o formato da imagem, sem faixas em volta.
+  const [ratio, setRatio] = useState<number | null>(null)
+  const single = photos.length === 1
   const [pinching, setPinching] = useState(false)
   const viewRef = useRef(view)
   viewRef.current = view
@@ -206,7 +211,7 @@ export function PhotoViewer({
 
   return (
     <div
-      className="pv"
+      className={single ? 'pv pv-single' : 'pv'}
       role="dialog"
       aria-modal="true"
       aria-label={`Foto: ${current?.label ?? ''}`}
@@ -218,10 +223,9 @@ export function PhotoViewer({
           <header className="pv-top">
             <div className="pv-title">
               <strong>{current?.label}</strong>
-              <span>
-                {context ? `${context} · ` : ''}
-                {index + 1} de {photos.length}
-              </span>
+              {(context || photos.length > 1) && (
+                <span>{[context, photos.length > 1 ? `${index + 1} de ${photos.length}` : null].filter(Boolean).join(' · ')}</span>
+              )}
             </div>
             <button ref={closeRef} type="button" className="pv-close" onClick={onClose} aria-label="Fechar">
               <CloseIcon />
@@ -232,6 +236,7 @@ export function PhotoViewer({
             ref={stageRef}
             className="pv-stage"
             data-testid="viewer-stage"
+            style={single && current?.fit === 'contain' && ratio ? { aspectRatio: String(ratio) } : undefined}
             onPointerDown={down}
             onPointerMove={move}
             onPointerUp={up}
@@ -254,7 +259,13 @@ export function PhotoViewer({
                     }
                   >
                     {p.url ? (
-                      <img src={p.url} alt={p.label} draggable={false} className={p.crop ? 'cropped' : 'cover'} style={p.crop ? cropStyle(p.crop) : undefined} />
+                      <img src={p.url} alt={p.label} draggable={false} className={p.crop ? 'cropped' : p.fit ?? 'cover'}
+                        style={p.crop ? cropStyle(p.crop) : undefined}
+                        onLoad={(e) => {
+                          const img = e.currentTarget
+                          if (single && p.fit === 'contain' && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight)
+                        }}
+                      />
                     ) : (
                       <span className="pv-loading">Carregando…</span>
                     )}
