@@ -20,6 +20,8 @@ const loadRoutine = () => import('./screens/RoutineEdit')
 const loadInsight = () => import('./screens/ProductInsight')
 const loadDay = () => import('./screens/FinalizationDetail')
 const loadAccount = () => import('./screens/Account')
+const loadTests = () => import('./screens/TestPlan')
+const loadProductsPdf = () => import('./screens/ProductsPdf')
 const Legal = lazy(() => import('./screens/Legal').then((m) => ({ default: m.Legal })))
 const StageDetail = lazy(() => loadStageDetail().then((m) => ({ default: m.StageDetail })))
 const ProductEditRoute = lazy(() => loadProductEdit().then((m) => ({ default: m.ProductEditRoute })))
@@ -31,11 +33,13 @@ const RoutineEditRoute = lazy(() => loadRoutine().then((m) => ({ default: m.Rout
 const ProductInsight = lazy(() => loadInsight().then((m) => ({ default: m.ProductInsight })))
 const FinalizationDetail = lazy(() => loadDay().then((m) => ({ default: m.FinalizationDetail })))
 const Account = lazy(() => loadAccount().then((m) => ({ default: m.Account })))
+const TestPlan = lazy(() => loadTests().then((m) => ({ default: m.TestPlan })))
+const ProductsPdf = lazy(() => loadProductsPdf().then((m) => ({ default: m.ProductsPdf })))
 
 function usePrefetchScreens() {
   useEffect(() => {
     const run = () => {
-      for (const load of [loadStageDetail, loadStageForm, loadProductEdit, loadCompare, loadGuide, loadRoutine, loadInsight, loadDay, loadAccount]) void load().catch(() => undefined)
+      for (const load of [loadStageDetail, loadStageForm, loadProductEdit, loadCompare, loadGuide, loadRoutine, loadInsight, loadDay, loadAccount, loadTests, loadProductsPdf]) void load().catch(() => undefined)
     }
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback
     const id = idle ? idle(run) : window.setTimeout(run, 1500)
@@ -140,6 +144,8 @@ function Route({ userId }: { userId: string }) {
   if ((m = match('/etapa/:id', path))) return <StageDetail stageId={m.id} />
   if (path === '/comparar') return <Compare params={params} />
   if (path === '/conta') return <Account />
+  if (path === '/testes') return <TestPlan />
+  if (path === '/produtos/pdf') return <ProductsPdf />
   if (path === '/guia') return <Guide params={params} />
   if (path === '/rotina/nova') return <RoutineEditRoute finalizationId={null} params={params} />
   if ((m = match('/rotina/:id', path))) return <RoutineEditRoute finalizationId={m.id} params={params} />

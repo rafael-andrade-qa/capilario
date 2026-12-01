@@ -11,6 +11,8 @@ export interface PdfPhoto {
   label: string
   url: string
   crop?: Crop | null
+  /** Embalagem: a foto inteira no quadro, sem cortar. */
+  fit?: 'contain'
 }
 
 /** Capa (banner) do PDF. */
@@ -46,7 +48,7 @@ const BOTTOM = PAGE_H - 16
 export const pdfSafe = (s: string) => s.replace(/\s*→\s*/g, ' › ')
 
 /** Foto recortada (3:4) como JPEG em data URL; com cantos arredondados para a capa. */
-async function prepared(p: PdfPhoto, o: { w?: number; radius?: number; bg?: string; card?: string } = {}): Promise<string | null> {
+async function prepared(p: PdfPhoto, o: { w?: number; radius?: number; bg?: string; card?: string; contain?: boolean } = {}): Promise<string | null> {
   const W = o.w ?? 600
   const H = (W * 4) / 3
   try {
@@ -71,7 +73,13 @@ async function prepared(p: PdfPhoto, o: { w?: number; radius?: number; bg?: stri
         ctx.fillRect(0, 0, W, H)
       }
       ctx.imageSmoothingQuality = 'high'
-      ctx.drawImage(bmp, c.x * bmp.width, c.y * bmp.height, c.w * bmp.width, c.h * bmp.height, 0, 0, W, H)
+      if (o.contain || p.fit === 'contain') {
+        // A embalagem inteira (sem cortar o rótulo), centralizada no quadro.
+        const s = Math.min(W / bmp.width, H / bmp.height)
+        const dw = bmp.width * s
+        const dh = bmp.height * s
+        ctx.drawImage(bmp, (W - dw) / 2, (H - dh) / 2, dw, dh)
+      } else ctx.drawImage(bmp, c.x * bmp.width, c.y * bmp.height, c.w * bmp.width, c.h * bmp.height, 0, 0, W, H)
       return canvas.toDataURL('image/jpeg', 0.86)
     } finally {
       bmp.close()
@@ -621,6 +629,260 @@ export async function comparePdf(opts: {
       y = MARGIN
     }
     notesBlock(doc, notes.blocks, y)
+  }
+  footers(doc)
+  return doc.output('blob')
+}
+
+/** Um produto no PDF "Meus produtos". */
+export interface PdfProduct {
+  name: string
+  /** "Widi Care · Creme de pentear" */
+  sub: string
+  /** "em 3 finalizações" */
+  used: string
+  pack: PdfPhoto | null
+  /** Sem foto da embalagem: o que vai escrito no quadro (o tipo). */
+  placeholder: string
+  /** Como fica com ele: até 2 fotos de finalizações (rótulo = a data). */
+  finals: PdfPhoto[]
+}
+
+const SAND: RGB = [246, 240, 234]
+
+/** Recado da pessoa, num quadro bege; devolve o y final. */
+function quoteBlock(doc: Doc, text: string, y: number): number {
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(10.5)
+  const lines = doc.splitTextToSize(`“${text}”`, NOTE_W - 10) as string[]
+  const h = lines.length * 5 + 6
+  doc.setFillColor(...SAND)
+  doc.roundedRect(MARGIN, y, NOTE_W, h, 2.5, 2.5, 'F')
+  doc.setTextColor(...TEXT)
+  doc.text(lines, MARGIN + 5, y + 6.6, { lineHeightFactor: 1.4 })
+  doc.setFont('helvetica', 'normal')
+  return y + h + 4
+}
+
+/** Título de seção (etapa): rótulo pequeno na cor da marca e uma linha. */
+function sectionTitle(doc: Doc, title: string, y: number): number {
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.setTextColor(...BRAND)
+  doc.setCharSpace(0.4)
+  doc.text(title.toUpperCase(), MARGIN, y + 4)
+  doc.setCharSpace(0)
+  doc.setDrawColor(...LINE)
+  doc.setLineWidth(0.3)
+  doc.line(MARGIN, y + 6, PAGE_W - MARGIN, y + 6)
+  return y + 8
+}
+
+/**
+ * PDF "Meus produtos" (para o barbeiro ou cabeleireiro): capa, o recado, a rotina que a pessoa
+ * mais usa e os produtos por etapa, cada um com a embalagem e, se pedir, como o cabelo fica com ele.
+ */
+export async function productsPdf(opts: {
+  banner: Banner
+  quote?: string | null
+  routine?: PdfNote | null
+  groups: { title: string; items: PdfProduct[] }[]
+}): Promise<Blob> {
+  const items = opts.groups.flatMap((g) => g.items)
+  const [{ doc, lib }, assets, packs, finals] = await Promise.all([
+    newDoc(),
+    bannerAssets(opts.banner),
+    Promise.all(items.map((p) => (p.pack ? prepared(p.pack, { w: 300, contain: true }) : Promise.resolve(null)))),
+    Promise.all(items.map((p) => Promise.all(p.finals.slice(0, 2).map((f) => prepared(f, { w: 300 }))))),
+  ])
+  drawBanner(doc, lib, opts.banner, assets)
+  let y = CONTENT_Y
+  if (opts.quote) y = quoteBlock(doc, opts.quote, y)
+  if (opts.routine) {
+    const r = wrapNotes(doc, [opts.routine])
+    y = notesBlock(doc, r.blocks, y - 4) - 2
+  }
+  const PW = 18
+  const PH = (PW * 4) / 3
+  const anyFinals = items.some((p) => p.finals.length)
+  const rowH = PH + (anyFinals ? 8 : 5)
+  let k = 0
+  for (const g of opts.groups) {
+    if (y + 8 + rowH > BOTTOM) {
+      doc.addPage()
+      y = MARGIN
+    }
+    y = sectionTitle(doc, g.title, y) + 2
+    for (const p of g.items) {
+      const i = k++
+      if (y + rowH > BOTTOM) {
+        doc.addPage()
+        y = MARGIN
+      }
+      // Embalagem
+      const img = packs[i]
+      if (img) doc.addImage(img, 'JPEG', MARGIN, y, PW, PH, undefined, 'FAST')
+      else {
+        doc.setFillColor(...SAND)
+        doc.roundedRect(MARGIN, y, PW, PH, 2, 2, 'F')
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(6.5)
+        doc.setTextColor(...MUTED)
+        const t = doc.splitTextToSize(p.placeholder, PW - 3) as string[]
+        doc.text(t, MARGIN + PW / 2, y + PH / 2 - ((t.length - 1) * 2.6) / 2, { align: 'center', baseline: 'middle' })
+      }
+      doc.setDrawColor(...LINE)
+      doc.setLineWidth(0.3)
+      doc.roundedRect(MARGIN, y, PW, PH, 2, 2, 'S')
+      // Fotos das finalizações à direita
+      const fs = p.finals.slice(0, 2)
+      const fx0 = PAGE_W - MARGIN - fs.length * PW - Math.max(0, fs.length - 1) * 3
+      fs.forEach((f, j) => {
+        const x = fx0 + j * (PW + 3)
+        const fi = finals[i][j]
+        if (fi) doc.addImage(fi, 'JPEG', x, y, PW, PH, undefined, 'FAST')
+        else {
+          doc.setFillColor(...SAND)
+          doc.rect(x, y, PW, PH, 'F')
+        }
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(7)
+        doc.setTextColor(...MUTED)
+        doc.text(f.label, x + PW / 2, y + PH + 3.5, { align: 'center' })
+      })
+      // Nome, marca e tipo, e em quantas finalizações entrou
+      const tx = MARGIN + PW + 5
+      const tw = (fs.length ? fx0 - 5 : PAGE_W - MARGIN) - tx
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(11)
+      doc.setTextColor(...TEXT)
+      const name = (doc.splitTextToSize(p.name, tw) as string[]).slice(0, 2)
+      let ty = y + 6
+      doc.text(name, tx, ty, { lineHeightFactor: 1.2 })
+      ty += (name.length - 1) * 4.8 + 5.5
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(9)
+      doc.setTextColor(...MUTED)
+      if (p.sub) {
+        doc.text((doc.splitTextToSize(p.sub, tw) as string[])[0], tx, ty)
+        ty += 4.8
+      }
+      doc.setFontSize(8.5)
+      doc.text(p.used, tx, ty)
+      y += rowH
+    }
+    y += 3
+  }
+  footers(doc)
+  return doc.output('blob')
+}
+
+/** Um teste no PDF do plano. */
+export interface PdfTest {
+  title: string
+  /** "Definir: Creme X (Widi)" */
+  lines: string[]
+  hint?: string | null
+  /** "Feito em 26/11"; sem: a fazer. */
+  done?: string | null
+}
+
+/** PDF do plano de testes: capa, o que fica igual, a lista (feitos marcados) e as regras. */
+export async function testPlanPdf(opts: { banner: Banner; base?: string | null; tests: PdfTest[]; rules: { title: string; text: string }[] }): Promise<Blob> {
+  const [{ doc, lib }, assets] = await Promise.all([newDoc(), bannerAssets(opts.banner)])
+  drawBanner(doc, lib, opts.banner, assets)
+  let y = CONTENT_Y
+  if (opts.base) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9.5)
+    const lines = doc.splitTextToSize(`Sempre igual: ${opts.base}`, NOTE_W - 10) as string[]
+    const h = lines.length * 4.6 + 5
+    doc.setFillColor(...SAND)
+    doc.roundedRect(MARGIN, y, NOTE_W, h, 2.5, 2.5, 'F')
+    doc.setTextColor(...TEXT)
+    doc.text(lines, MARGIN + 5, y + 5.8, { lineHeightFactor: 1.35 })
+    y += h + 5
+  }
+  const tx = MARGIN + 9
+  const tw = PAGE_W - MARGIN - tx - 28
+  for (const t of opts.tests) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9.5)
+    const lines = t.lines.flatMap((l) => doc.splitTextToSize(pdfSafe(l), tw) as string[])
+    doc.setFont('helvetica', 'italic')
+    doc.setFontSize(8.5)
+    const hint = t.hint ? (doc.splitTextToSize(t.hint, tw) as string[]) : []
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    const title = doc.splitTextToSize(t.title, tw) as string[]
+    const h = title.length * 4.6 + lines.length * 4.2 + hint.length * 3.8 + 3.6
+    if (y + h > BOTTOM) {
+      doc.addPage()
+      y = MARGIN
+    }
+    // Bolinha: cheia, com o visto, quando feito.
+    const cx = MARGIN + 3
+    const cy = y + 3.4
+    doc.setLineWidth(0.4)
+    doc.setDrawColor(...BRAND)
+    if (t.done) {
+      doc.setFillColor(...BRAND)
+      doc.circle(cx, cy, 2.6, 'F')
+      doc.setDrawColor(255, 255, 255)
+      doc.setLineWidth(0.6)
+      doc.line(cx - 1.2, cy, cx - 0.3, cy + 1)
+      doc.line(cx - 0.3, cy + 1, cx + 1.4, cy - 1)
+    } else doc.circle(cx, cy, 2.6, 'S')
+    doc.setTextColor(...(t.done ? MUTED : TEXT))
+    doc.text(title, tx, y + 4.6, { lineHeightFactor: 1.2 })
+    if (t.done) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...MUTED)
+      doc.text(t.done, PAGE_W - MARGIN, y + 4.6, { align: 'right' })
+    }
+    let ly = y + 4.4 + title.length * 4.6
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9.5)
+    doc.setTextColor(...(t.done ? MUTED : TEXT))
+    if (lines.length) {
+      doc.text(lines, tx, ly, { lineHeightFactor: 1.35 })
+      ly += lines.length * 4.2
+    }
+    if (hint.length) {
+      doc.setFont('helvetica', 'italic')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...MUTED)
+      doc.text(hint, tx, ly, { lineHeightFactor: 1.35 })
+    }
+    y += h
+    doc.setDrawColor(...LINE)
+    doc.setLineWidth(0.3)
+    doc.line(tx, y - 2, PAGE_W - MARGIN, y - 2)
+    y += 1
+  }
+  // Regras, compactas: o título em negrito e o texto embaixo, em cinza.
+  doc.setFontSize(8.5)
+  const rules = opts.rules.map((r) => ({ title: r.title, text: doc.splitTextToSize(r.text, NOTE_W) as string[] }))
+  const rulesH = 7 + rules.reduce((s, r) => s + 4.2 + r.text.length * 3.8 + 1.6, 0)
+  if (rules.length) {
+    y += 3
+    if (y + rulesH > BOTTOM) {
+      doc.addPage()
+      y = MARGIN
+    }
+    y = sectionTitle(doc, 'Regras', y) + 1
+    for (const r of rules) {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      doc.setTextColor(...TEXT)
+      doc.text(r.title, MARGIN, y + 3)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(...MUTED)
+      doc.text(r.text, MARGIN, y + 7, { lineHeightFactor: 1.3 })
+      y += 4.2 + r.text.length * 3.8 + 1.6
+    }
   }
   footers(doc)
   return doc.output('blob')

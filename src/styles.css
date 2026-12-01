@@ -5125,3 +5125,244 @@ body::before {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
+
+/* Aba Produtos: o PDF ao lado do "+" e o atalho para os testes. */
+.shelf-pdf {
+  color: var(--text);
+}
+.tests-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.tests-card-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.tests-progress {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--brand-soft);
+  overflow: hidden;
+}
+.tests-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--brand);
+}
+.tests-progress.small-bar {
+  height: 4px;
+  margin-top: 6px;
+}
+
+/* Testes para fazer */
+.tests-intro {
+  margin: 0 0 12px;
+}
+.tests-count {
+  margin: 6px 0 12px;
+}
+.tests-base {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+}
+.tests-list {
+  margin: 0 0 14px;
+  padding: 0 12px;
+  list-style: none;
+}
+.test-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 0;
+}
+.test-row + .test-row {
+  border-top: 1px solid var(--line);
+}
+.test-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  color: var(--brand-ink);
+}
+.test-row.done .test-check {
+  border-color: var(--brand);
+  background: var(--brand);
+}
+.test-row.next .test-check {
+  border-color: var(--brand);
+}
+.test-body {
+  flex: 1;
+  min-width: 0;
+}
+.test-title {
+  margin: 0;
+  font-weight: 600;
+}
+.test-row.done .test-title {
+  color: var(--muted);
+}
+.test-next {
+  color: var(--brand);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.test-hint {
+  margin: 2px 0 0;
+}
+.test-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.test-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.test-done-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--brand);
+  text-decoration: none;
+}
+.test-go {
+  flex: none;
+  white-space: nowrap;
+}
+.tests-rules {
+  margin: 0 0 24px;
+  font-size: 0.9rem;
+}
+.tests-rules summary {
+  color: var(--brand);
+  cursor: pointer;
+}
+.tests-rules ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+.tests-rules li + li {
+  margin-top: 6px;
+}
+
+/* Mostrar meus produtos (PDF) */
+.pp-intro {
+  margin: 0 0 12px;
+}
+.pp-options {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.pp-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.pp-toggle + .pp-toggle {
+  border-top: 1px solid var(--line);
+}
+.pp-toggle > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.pp-toggle input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.pp-note {
+  margin: 4px 0 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.pp-note textarea {
+  width: 100%;
+  resize: vertical;
+}
+.pp-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pp-pick-head .month-title {
+  position: static;
+}
+.pp-step {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+.pp-list {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  list-style: none;
+}
+.pp-list li + li {
+  border-top: 1px solid var(--line);
+}
+.pp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.pp-row input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.pp-thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.pp-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+.pp-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp-cta {
+  position: sticky;
+  bottom: 0;
+  margin: 12px -16px 0;
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}

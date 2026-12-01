@@ -14,6 +14,8 @@ import { href, navigate } from '../lib/router'
 import { useHistory, useThumbUrls } from '../lib/state'
 import { PhotosNudge } from '../components/PlanCard'
 import { refreshPlan } from '../lib/plan'
+import { PdfIcon } from '../components/PdfShareSheet'
+import { MIN_TESTS, buildTestPlan, testTitle } from '../lib/testPlan'
 import { ROUTINE_STEPS, allFinalizations, diffRoutine, draftOf, finalizationsWith, schedule, stepOfCategory, type Routines, type RoutineStep } from '../lib/routine'
 
 /** A partir de quantos produtos a busca aparece (ao lado do "+", na mesma linha). */
@@ -149,11 +151,17 @@ export function History({
       {tab === 'produtos' && list.length > 0 && (
         <div className={`shelf-bar ${shelf.length >= SEARCH_FROM ? '' : 'only-add'}`}>
           {shelf.length >= SEARCH_FROM && <SearchField value={query} onChange={setQuery} placeholder="Buscar produto ou marca" label="Buscar produto ou marca" />}
+          {shelf.length > 0 && (
+            <a className="icon-btn shelf-add shelf-pdf" href={href('/produtos/pdf')} aria-label="Mostrar meus produtos em PDF" title="Mostrar meus produtos em PDF">
+              <PdfIcon />
+            </a>
+          )}
           <a className="icon-btn shelf-add" href={href('/produto/novo')} aria-label="Novo produto" title="Novo produto">
             <PlusIcon />
           </a>
         </div>
       )}
+      {tab === 'produtos' && !query && <TestsCard experiments={list} routines={routines} />}
       {tab === 'produtos' && query && visible.length === 0 && <p className="muted center small">Nenhum produto com “{query.trim()}”.</p>}
       {tab === 'produtos' && list.length > 0 && shelf.length === 0 && <p className="muted center small">Nenhum produto cadastrado ainda.</p>}
       {tab === 'produtos' && visible.length > 0 && <Shelf products={visible} used={usedCount} urls={urls} />}
@@ -167,6 +175,30 @@ function CompareButton() {
     <button className="icon-btn" onClick={() => navigate('/comparar')} aria-label="Comparar" title="Comparar">
       <CompareIcon />
     </button>
+  )
+}
+
+/** Atalho para os testes: quantos já foram feitos e qual é o próximo. */
+function TestsCard({ experiments, routines }: { experiments: Experiment[]; routines: Routines }) {
+  const plan = useMemo(() => buildTestPlan(experiments, routines), [experiments, routines])
+  if (plan.tests.length < MIN_TESTS) return null
+  const byId = new Map(experiments.map((e) => [e.id, e]))
+  const total = plan.tests.length
+  return (
+    <a className="card tests-card" href={href('/testes')}>
+      <span className="tests-card-text">
+        <strong>Testes para fazer</strong>
+        <span className="muted small">
+          {plan.doneCount} de {total} feitos{plan.next ? ` · próximo: ${testTitle(plan.next, byId)}` : ''}
+        </span>
+        <span className="tests-progress small-bar" aria-hidden="true">
+          <span style={{ width: `${Math.round((plan.doneCount / total) * 100)}%` }} />
+        </span>
+      </span>
+      <span className="shelf-chev" aria-hidden="true">
+        ›
+      </span>
+    </a>
   )
 }
 

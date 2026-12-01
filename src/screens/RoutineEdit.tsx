@@ -30,6 +30,7 @@ import { href, navigate } from '../lib/router'
 import { useHistory, useThumbUrls } from '../lib/state'
 import { uuid } from '../lib/uuid'
 import { ProductNewFlow } from './ProductEdit'
+import { buildTestPlan, testRoutine, testTitle } from '../lib/testPlan'
 
 /** Rotina de uma finalização nova, gravada depois que o primeiro momento é salvo. */
 export const PENDING_KEY = 'capilar:rotina:pendente'
@@ -84,14 +85,20 @@ export function RoutineEditRoute({ finalizationId, params }: { finalizationId: s
   const last = lastRoutine(experiments, routines)
   // "+" de um produto: a finalização fica nele (ele entra na etapa dele, no lugar do que estava lá).
   const fixed = experiments.find((e) => e.id === params.get('com') && e.product_mode === 'named') ?? null
+  // Um teste da lista "Testes para fazer": a rotina já vem pronta.
+  const testKey = params.get('teste')
+  const plan = testKey ? buildTestPlan(experiments, routines) : null
+  const testItems = plan && testKey ? testRoutine(plan, testKey) : null
+  const test = plan && testItems ? { items: testItems, title: testTitle(plan.tests.find((t) => t.key === testKey)!, new Map(experiments.map((e) => [e.id, e]))) } : null
   return (
     <RoutineEdit
-      key={`nova-${fixed?.id ?? ''}`}
+      key={`nova-${fixed?.id ?? ''}-${testKey ?? ''}`}
       experiments={experiments}
       base={last.items}
       baseLabel={last.from ? finalizationWhen(last.from) : null}
       edit={null}
       fixed={fixed}
+      test={test}
     />
   )
 }
@@ -102,6 +109,7 @@ function RoutineEdit({
   baseLabel,
   edit,
   fixed = null,
+  test = null,
 }: {
   experiments: Experiment[]
   /** Rotina de partida (a última, ou a desta finalização). */
@@ -111,6 +119,8 @@ function RoutineEdit({
   edit: { finalizationId: string; principal: Experiment; when: string } | null
   /** Nova finalização já com o produto principal escolhido (o "+" do produto). */
   fixed?: Experiment | null
+  /** Nova finalização de um teste: a rotina dele, pronta. */
+  test?: { items: DraftItem[]; title: string } | null
 }) {
   const { reload, routines } = useHistory()
   const notify = useToast()
@@ -118,6 +128,7 @@ function RoutineEdit({
   const byId = useMemo(() => new Map(experiments.map((e) => [e.id, e])), [experiments])
 
   const [items, setItems] = useState<DraftItem[]>(() => {
+    if (test) return test.items
     if (fixed && !base.some((i) => i.experimentId === fixed.id)) {
       const step = stepOfCategory(fixed.category)
       return [...base.filter((i) => i.step !== step), { experimentId: fixed.id, step, maskKind: null }]
@@ -212,7 +223,12 @@ function RoutineEdit({
     <main className="page routine-page">
       <PageHeader title={edit ? `Rotina de ${['Hoje', 'Ontem'].includes(edit.when) ? edit.when.toLowerCase() : edit.when}` : 'O que você usou?'} back={{ label: 'Voltar ao histórico', href: href('/') }} />
 
-      {!edit && baseLabel && items.length > 0 && (
+      {test && (
+        <p className="routine-banner">
+          Teste <strong>{test.title}</strong>: a rotina já vem pronta. Confira e siga para as fotos.
+        </p>
+      )}
+      {!edit && !test && baseLabel && items.length > 0 && (
         <p className="routine-banner">
           Igual à de <strong>{baseLabel === 'Hoje' || baseLabel === 'Ontem' ? baseLabel.toLowerCase() : baseLabel}</strong>. Toque só no que mudou.
         </p>
