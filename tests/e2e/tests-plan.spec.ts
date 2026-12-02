@@ -139,6 +139,9 @@ test('testes para fazer: combinações, o feito marcado e a rotina pronta', asyn
   await expect(page.getByRole('group', { name: 'Definir' })).toContainText('Creme Beta')
   await expect(page.getByRole('group', { name: 'Definir' })).not.toContainText('Creme Alfa')
   await expect(page.getByRole('group', { name: 'Fixar' })).toContainText('Geleia Gama')
+  // A seta volta para os testes (de onde veio), não para o início.
+  await page.getByRole('link', { name: 'Voltar aos testes' }).click()
+  await expect(page.getByRole('heading', { name: 'Testes para fazer' })).toBeVisible()
 })
 
 test('mostrar meus produtos: escolher, recado e PDF por etapa', async ({ page }) => {

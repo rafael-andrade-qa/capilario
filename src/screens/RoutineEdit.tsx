@@ -26,7 +26,7 @@ import {
   type MaskKind,
   type RoutineStep,
 } from '../lib/routine'
-import { href, navigate } from '../lib/router'
+import { href, navigate, previousPath } from '../lib/router'
 import { useHistory, useThumbUrls } from '../lib/state'
 import { uuid } from '../lib/uuid'
 import { ProductNewFlow } from './ProductEdit'
@@ -103,6 +103,14 @@ export function RoutineEditRoute({ finalizationId, params }: { finalizationId: s
   )
 }
 
+/** Para onde a seta volta: a tela anterior (menos a rotina e as fotos da finalização); sem ela, o início. */
+function backFrom(prev: string | null): { label: string; href: string } {
+  if (!prev || prev.startsWith('/rotina') || /\/(nova-finalizacao|nova-etapa)/.test(prev)) return { label: 'Voltar ao histórico', href: href('/') }
+  if (prev === '/' || prev.startsWith('/?')) return { label: 'Voltar ao histórico', href: href(prev) }
+  if (prev.startsWith('/testes')) return { label: 'Voltar aos testes', href: href(prev) }
+  return { label: 'Voltar', href: href(prev) }
+}
+
 function RoutineEdit({
   experiments,
   base,
@@ -124,6 +132,8 @@ function RoutineEdit({
 }) {
   const { reload, routines } = useHistory()
   const notify = useToast()
+  // A seta volta para a tela de onde a pessoa veio (os testes, o produto, a finalização…).
+  const [back] = useState(() => backFrom(previousPath()))
   const products = useMemo(() => experiments.filter((e) => e.product_mode === 'named'), [experiments])
   const byId = useMemo(() => new Map(experiments.map((e) => [e.id, e])), [experiments])
 
@@ -221,7 +231,7 @@ function RoutineEdit({
 
   return (
     <main className="page routine-page">
-      <PageHeader title={edit ? `Rotina de ${['Hoje', 'Ontem'].includes(edit.when) ? edit.when.toLowerCase() : edit.when}` : 'O que você usou?'} back={{ label: 'Voltar ao histórico', href: href('/') }} />
+      <PageHeader title={edit ? `Rotina de ${['Hoje', 'Ontem'].includes(edit.when) ? edit.when.toLowerCase() : edit.when}` : 'O que você usou?'} back={back} />
 
       {test && (
         <p className="routine-banner">

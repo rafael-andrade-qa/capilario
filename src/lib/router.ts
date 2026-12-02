@@ -51,3 +51,30 @@ export function match(pattern: string, path: string): Record<string, string> | n
   }
   return out
 }
+
+// A tela anterior dentro do app, para a seta de voltar ir para onde a pessoa estava (e não sempre
+// para o início). Fica na sessão do navegador: sobrevive a recarregar a página.
+const PREV_KEY = 'capilar:tela-anterior'
+const here = () => window.location.hash.replace(/^#/, '') || '/'
+let current = typeof window !== 'undefined' ? here() : '/'
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    const next = here()
+    if (next === current) return
+    try {
+      sessionStorage.setItem(PREV_KEY, current)
+    } catch {
+      /* sem armazenamento: a seta volta para o padrão */
+    }
+    current = next
+  })
+}
+
+/** A tela de onde a pessoa veio (caminho com a busca), ou null. */
+export function previousPath(): string | null {
+  try {
+    return sessionStorage.getItem(PREV_KEY)
+  } catch {
+    return null
+  }
+}
