@@ -5268,16 +5268,41 @@ body::before {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tests-grid-count {
+  flex: none;
+  margin-left: auto;
+  font-weight: 400;
+}
+/* Uma linha só por creme: o que não cabe desliza para o lado (com a borda esmaecida), como no diário. */
 .tests-cells {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
+  margin: 0 -16px;
+  /* à direita, espaço para o último sair de baixo da borda esmaecida */
+  padding: 2px 36px 2px 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+}
+.tests-cells::-webkit-scrollbar {
+  display: none;
+}
+.test-cell-plus {
+  color: var(--brand);
+  font-weight: 700;
 }
 .test-cell {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  max-width: 100%;
+  max-width: 220px;
+  scroll-snap-align: start;
+  scroll-margin-left: 16px;
   min-height: 34px;
   padding: 4px 10px 4px 6px;
   border: 1px solid var(--line);

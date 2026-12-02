@@ -106,7 +106,10 @@ test('testes para fazer: combinações, o feito marcado e a rotina pronta', asyn
   await expect(card.getByRole('heading', { name: 'Sem finalizador' })).toBeVisible()
   await expect(card.locator('.tests-base')).toHaveText('E o de sempre: shampoo e leave-in.')
   // Uma linha sem creme e uma por creme.
-  await expect(page.locator('.tests-grid-name')).toHaveText(['Sem creme', 'Alfa', 'Beta'])
+  await expect(page.locator('.tests-grid-name')).toHaveText(['Sem creme · um produto só', 'Alfa', 'Beta'])
+  // Na linha de cada creme, os que faltam primeiro e o feito no fim.
+  await expect(page.locator('.tests-grid-row').nth(1).locator('.test-cell-label')).toHaveText(['Só ele', '+ Cera Delta', '+ Geleia Gama'])
+  await expect(page.locator('.tests-grid-count')).toHaveText(['0 de 3', '1 de 3', '0 de 3'])
   const done = page.locator('.test-cell.done')
   await expect(done).toHaveCount(1)
   await expect(done).toHaveAccessibleName('Creme Alfa + Geleia Gama, feito')

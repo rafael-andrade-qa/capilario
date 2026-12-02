@@ -111,6 +111,9 @@ export function TestPlan() {
         </h2>
         {grid.map((row) => {
           const shape = row.shape ? byId.get(row.shape) : undefined
+          // Os que faltam primeiro; os feitos vão para o fim da linha, marcados.
+          const cells = [...row.tests.filter((t) => !t.done), ...row.tests.filter((t) => t.done)]
+          const doneHere = row.tests.length - row.tests.filter((t) => !t.done).length
           return (
             <div key={row.shape ?? 'sem'} className="tests-grid-row">
               {hasShape && (
@@ -121,21 +124,29 @@ export function TestPlan() {
                       <span className="tests-grid-name">{shortName(productLabel(shape), true)}</span>
                     </>
                   ) : (
-                    <span className="tests-grid-name muted">Sem creme</span>
+                    <span className="tests-grid-name">
+                      Sem creme <span className="muted">· um produto só</span>
+                    </span>
                   )}
+                  <span className="muted small tests-grid-count">
+                    {doneHere} de {row.tests.length}
+                  </span>
                 </p>
               )}
               <div className="tests-cells">
-                {row.tests.map((t) => {
+                {cells.map((t) => {
                   const partner = t.items.find((i) => i.step !== 'shape')
-                  const label = partner ? (nick.get(partner.experimentId) ?? 'Produto') : row.shape ? 'Sozinho' : 'Nada'
+                  const name = partner ? (nick.get(partner.experimentId) ?? 'Produto') : row.shape ? 'Só ele' : 'Nada'
                   const cls = ['test-cell', t.done && 'done', plan.next?.key === t.key && 'next', current.key === t.key && 'on'].filter(Boolean).join(' ')
                   return (
                     <button key={t.key} type="button" className={cls} aria-pressed={current.key === t.key} aria-label={`${testTitle(t, byId)}${t.done ? ', feito' : ''}`} onClick={() => pick(t.key)}>
                       <span className="test-cell-mark" aria-hidden="true">
                         {t.done && <Check />}
                       </span>
-                      <span className="test-cell-label">{label}</span>
+                      <span className="test-cell-label">
+                        {row.shape && partner && <span className="test-cell-plus">+ </span>}
+                        {name}
+                      </span>
                     </button>
                   )
                 })}
