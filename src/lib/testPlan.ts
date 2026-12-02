@@ -101,6 +101,97 @@ export function testTitle(t: Pick<PlanTest, 'items'>, byId: Map<string, Experime
   return t.items.map((i) => (byId.get(i.experimentId) ? productLabel(byId.get(i.experimentId)!) : 'Produto')).join(' + ')
 }
 
+// Palavras de tipo que aparecem nos nomes dos produtos (as mais longas primeiro).
+const TYPE_WORDS = [
+  'creme de pentear',
+  'creme para pentear',
+  'ativador de cachos',
+  'pasta modeladora',
+  'gelatina',
+  'geleia',
+  'mousse',
+  'pomada',
+  'manteiga',
+  'finalizador',
+  'creme',
+  'ativador',
+  'cera',
+  'pasta',
+  'gel',
+]
+/** Minúsculas e sem acento, com o mesmo tamanho (para achar a posição no nome original). */
+const fold = (s: string) => s.split('').map((c) => c.normalize('NFD')[0].toLowerCase()).join('')
+const typeAt = (folded: string, at: number) => TYPE_WORDS.find((w) => folded.startsWith(w, at) && (folded.length === at + w.length || folded[at + w.length] === ' '))
+
+/**
+ * Nome curto, para a grade de testes: começa no tipo do produto, sem a linha antes dele
+ * ("Modelando a Juba Geleia Seladora" vira "Geleia Seladora"). Com `dropType`, tira também o tipo
+ * do começo ("Creme de Pentear Modelador de Ondas" vira "Modelador de Ondas").
+ */
+export function shortName(name: string, dropType = false): string {
+  let s = name.trim().replace(/\s+/g, ' ')
+  const f = fold(s)
+  for (let i = 1; i < f.length; i++) {
+    if (f[i - 1] === ' ' && typeAt(f, i)) {
+      s = s.slice(i)
+      break
+    }
+  }
+  if (dropType) {
+    const w = typeAt(fold(s), 0)
+    const rest = w ? s.slice(w.length).trim() : ''
+    if (rest.length >= 3) s = rest
+  }
+  return s ? s[0].toUpperCase() + s.slice(1) : name
+}
+
+const LINKS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'para', 'com'])
+
+/**
+ * Apelidos para a grade: o nome curto com só as duas primeiras palavras ("Mousse Definidor"), ou
+ * mais, até não ficar nenhum igual a outro da lista.
+ */
+export function nicknames(names: string[]): string[] {
+  const words = names.map((n) => shortName(n).split(' '))
+  const cut = (w: string[], k: number) => {
+    let seen = 0
+    let i = 0
+    while (i < w.length && seen < k) if (!LINKS.has(fold(w[i++]))) seen++
+    return w.slice(0, i).join(' ')
+  }
+  const k = words.map(() => 2)
+  for (let round = 0; round < 12; round++) {
+    const out = words.map((w, i) => cut(w, k[i]))
+    const dup = out.map((o, i) => out.indexOf(o) !== i || out.lastIndexOf(o) !== i)
+    if (!dup.some(Boolean)) return out
+    dup.forEach((d, i) => d && k[i]++)
+  }
+  return words.map((w) => w.join(' '))
+}
+
+/** Nome do teste com os nomes curtos: "Creme de Pentear Modelador de Ondas + Geleia Seladora". */
+export function testShortTitle(t: Pick<PlanTest, 'items'>, byId: Map<string, Experiment>): string {
+  if (!t.items.length) return 'Sem finalizador'
+  return t.items.map((i) => (byId.get(i.experimentId) ? shortName(productLabel(byId.get(i.experimentId)!)) : 'Produto')).join(' + ')
+}
+
+export interface TestGridRow {
+  /** O produto de definir da linha (null: a linha sem creme). */
+  shape: string | null
+  /** Os testes da linha: primeiro o sozinho (ou a referência), depois com cada fixador ou cera. */
+  tests: PlanTest[]
+}
+
+/** Os testes em grade: uma linha para cada creme (e uma sem creme), na ordem do plano. */
+export function testGrid(plan: Pick<TestPlan, 'tests'>): TestGridRow[] {
+  const rows = new Map<string | null, PlanTest[]>()
+  for (const t of plan.tests) {
+    const shape = t.items.find((i) => i.step === 'shape')?.experimentId ?? null
+    rows.set(shape, [...(rows.get(shape) ?? []), t])
+  }
+  return [...rows].map(([shape, tests]) => ({ shape, tests }))
+}
+
 /** Uma linha que explica o teste (só nos que pedem). */
 export function testHint(t: Pick<PlanTest, 'items'>): string | null {
   if (!t.items.length) return 'A referência: como o cabelo fica sem nada depois do banho. Todo o resto se compara com ele.'

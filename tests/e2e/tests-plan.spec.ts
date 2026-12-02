@@ -95,19 +95,27 @@ async function downloadPdf(page: Page, dialogName: string) {
 test('testes para fazer: combinações, o feito marcado e a rotina pronta', async ({ page }) => {
   await login(page)
   // 1 sem nada + 4 sozinhos + 2 cremes com a geleia + 2 cremes com a cera
-  const card = page.getByRole('link', { name: /Testes para fazer/ })
-  await expect(card).toContainText('1 de 9 feitos · próximo: Sem finalizador')
-  await card.click()
+  const shortcut = page.getByRole('link', { name: /Testes para fazer/ })
+  await expect(shortcut).toContainText('1 de 9 feitos · próximo: Sem finalizador')
+  await shortcut.click()
   await expect(page.getByRole('heading', { name: 'Testes para fazer' })).toBeVisible()
-  await expect(page.locator('.test-row')).toHaveCount(9)
-  await expect(page.locator('.tests-base')).toContainText('Shampoo Teste (Marca T) · Leave-in Teste (Marca T)')
-  const done = page.locator('.test-row.done')
+  await expect(page.locator('.test-cell')).toHaveCount(9)
+  // Em cima, o próximo: a referência, com o que fica de sempre.
+  const card = page.locator('.test-card')
+  await expect(card).toContainText('Próximo teste')
+  await expect(card.getByRole('heading', { name: 'Sem finalizador' })).toBeVisible()
+  await expect(card.locator('.tests-base')).toHaveText('E o de sempre: shampoo e leave-in.')
+  // Uma linha sem creme e uma por creme.
+  await expect(page.locator('.tests-grid-name')).toHaveText(['Sem creme', 'Alfa', 'Beta'])
+  const done = page.locator('.test-cell.done')
   await expect(done).toHaveCount(1)
-  await expect(done).toContainText('Creme Alfa + Geleia Gama')
-  await expect(done.getByRole('link', { name: /Feito em 26\/11/ })).toBeVisible()
+  await expect(done).toHaveAccessibleName('Creme Alfa + Geleia Gama, feito')
+  await done.click()
+  await expect(card).toContainText('Feito')
+  await expect(card.getByRole('link', { name: /Feito em 26\/11/ })).toBeVisible()
   // Nunca dois cremes juntos, nem geleia com cera.
-  await expect(page.locator('.test-title', { hasText: 'Creme Alfa + Creme Beta' })).toHaveCount(0)
-  await expect(page.locator('.test-title', { hasText: 'Geleia Gama + Cera Delta' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Creme Alfa + Creme Beta' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Geleia Gama + Cera Delta' })).toHaveCount(0)
 
   // PDF do plano
   await page.getByRole('button', { name: 'Enviar PDF do plano de testes' }).click()
@@ -118,6 +126,8 @@ test('testes para fazer: combinações, o feito marcado e a rotina pronta', asyn
   expect(plan.text).toContain('Feito em 26/11')
 
   // Fazer um teste: a nova finalização abre com a rotina dele.
+  await page.getByRole('button', { name: 'Creme Beta + Geleia Gama', exact: true }).click()
+  await expect(card.getByRole('heading', { name: 'Creme Beta + Geleia Gama' })).toBeVisible()
   await page.getByRole('button', { name: 'Fazer o teste Creme Beta + Geleia Gama' }).click()
   await expect(page.getByRole('heading', { name: 'O que você usou?' })).toBeVisible()
   await expect(page.getByText('Teste Creme Beta + Geleia Gama: a rotina já vem pronta.')).toBeVisible()

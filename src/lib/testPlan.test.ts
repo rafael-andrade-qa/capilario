@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Experiment, Stage } from './domain'
 import type { RoutineItem } from './routine'
-import { REFERENCE_KEY, buildTestPlan, testHint, testRoutine, testTitle, varies } from './testPlan'
+import { REFERENCE_KEY, buildTestPlan, nicknames, shortName, testGrid, testHint, testRoutine, testShortTitle, testTitle, varies } from './testPlan'
 
 const product = (id: string, name: string, category: string | null, fins: { id: string; at: string }[] = []): Experiment =>
   ({
@@ -98,6 +98,35 @@ describe('testes para fazer', () => {
     expect(testHint(plan.tests.find((t) => t.key === 'ms')!)).toMatch(/mais leve/)
     expect(testHint(plan.tests.find((t) => t.key === 'cw')!)).toBeNull()
     expect(testHint(plan.tests.find((t) => t.key === 'ce')!)).toMatch(/quase seco/)
+  })
+
+  it('em grade: uma linha sem creme e uma por creme, com os mesmos parceiros', () => {
+    const grid = testGrid(plan)
+    expect(grid.map((r) => r.shape)).toEqual([null, 'cw', 'cl'])
+    expect(grid[0].tests.map((t) => t.key)).toEqual([REFERENCE_KEY, 'gw', 'ms', 'ce'])
+    expect(grid[1].tests.map((t) => testTitle(t, byId))).toEqual(['Creme Widi', 'Creme Widi + Geleia Widi', 'Creme Widi + Mousse Salon Line', 'Creme Widi + Cera Zacca'])
+    expect(grid.flatMap((r) => r.tests)).toHaveLength(plan.tests.length)
+  })
+
+  it('nomes curtos: começa no tipo e, nas linhas, sem o tipo', () => {
+    expect(shortName('Modelando a Juba Geleia Seladora')).toBe('Geleia Seladora')
+    expect(shortName('Cera Modeladora Efeito Brilho')).toBe('Cera Modeladora Efeito Brilho')
+    expect(shortName('Creme de Pentear Modelador de Ondas', true)).toBe('Modelador de Ondas')
+    expect(shortName('Creme para Pentear Definição Natural', true)).toBe('Definição Natural')
+    expect(shortName('Ondulados Inc Gelatina', true)).toBe('Gelatina')
+    expect(shortName('Geléia Mágica')).toBe('Geléia Mágica')
+    expect(shortName('Super Geléia', true)).toBe('Geléia')
+    expect(shortName('Gelado Forte')).toBe('Gelado Forte')
+    expect(shortName('Texturizador Lola')).toBe('Texturizador Lola')
+    expect(testShortTitle(plan.tests[0], byId)).toBe('Sem finalizador')
+    expect(nicknames(['Modelando a Juba Geleia Seladora', 'Gelatina Modeladora Supervolume', 'Mousse Definidor Definição Natural', 'Cera Modeladora Efeito Brilho', 'Gel'])).toEqual([
+      'Geleia Seladora',
+      'Gelatina Modeladora',
+      'Mousse Definidor',
+      'Cera Modeladora',
+      'Gel',
+    ])
+    expect(nicknames(['Gel de Cabelo Forte', 'Gel de Cabelo Leve'])).toEqual(['Gel de Cabelo Forte', 'Gel de Cabelo Leve'])
   })
 
   it('sem rotina nenhuma: nada feito e nada fixo', () => {

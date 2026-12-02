@@ -15,7 +15,7 @@ import { useHistory, useThumbUrls } from '../lib/state'
 import { PhotosNudge } from '../components/PlanCard'
 import { refreshPlan } from '../lib/plan'
 import { PdfIcon } from '../components/PdfShareSheet'
-import { MIN_TESTS, buildTestPlan, testTitle } from '../lib/testPlan'
+import { MIN_TESTS, buildTestPlan, testShortTitle } from '../lib/testPlan'
 import { ROUTINE_STEPS, allFinalizations, diffRoutine, draftOf, finalizationsWith, schedule, stepOfCategory, type Routines, type RoutineStep } from '../lib/routine'
 
 /** A partir de quantos produtos a busca aparece (ao lado do "+", na mesma linha). */
@@ -189,7 +189,7 @@ function TestsCard({ experiments, routines }: { experiments: Experiment[]; routi
       <span className="tests-card-text">
         <strong>Testes para fazer</strong>
         <span className="muted small">
-          {plan.doneCount} de {total} feitos{plan.next ? ` · próximo: ${testTitle(plan.next, byId)}` : ''}
+          {plan.doneCount} de {total} feitos{plan.next ? ` · próximo: ${testShortTitle(plan.next, byId)}` : ''}
         </span>
         <span className="tests-progress small-bar" aria-hidden="true">
           <span style={{ width: `${Math.round((plan.doneCount / total) * 100)}%` }} />

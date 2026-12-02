@@ -5162,94 +5162,167 @@ body::before {
   margin-top: 6px;
 }
 
-/* Testes para fazer */
-.tests-intro {
+/* Testes para fazer: o teste escolhido em cima e todos em grade (uma linha por creme). */
+.tests-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 12px;
+}
+.tests-head .tests-progress {
+  flex: 1;
 }
 .tests-count {
-  margin: 6px 0 12px;
+  flex: none;
+}
+.test-card {
+  margin: 0 0 18px;
+  scroll-margin-top: 12px;
+}
+.test-card-kicker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+  color: var(--brand);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.test-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.test-card-hint {
+  margin: 4px 0 0;
+}
+.test-card-steps {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.test-card-steps li {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+}
+.test-card-step {
+  flex: none;
+  width: 76px;
+  color: var(--muted);
+}
+.test-card-product {
+  flex: 1;
+  min-width: 0;
 }
 .tests-base {
-  margin: 0 0 12px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: var(--brand-soft);
+  margin: 6px 0 0;
 }
-.tests-list {
-  margin: 0 0 14px;
-  padding: 0 12px;
-  list-style: none;
+.test-card .test-go {
+  margin-top: 12px;
 }
-.test-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 0;
+.test-done-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--brand);
+  font-weight: 600;
+  text-decoration: none;
 }
-.test-row + .test-row {
+.tests-grid {
+  margin: 0 0 16px;
+}
+.tests-grid-title {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.tests-grid-title .small {
+  font-weight: 400;
+}
+.tests-grid-row {
+  padding: 8px 0;
+}
+.tests-grid-row + .tests-grid-row {
   border-top: 1px solid var(--line);
 }
-.test-check {
+.tests-grid-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.tests-grid-thumb {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tests-grid-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tests-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.test-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 10px 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.test-cell-mark {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
+  width: 18px;
+  height: 18px;
   border: 1.5px solid var(--muted);
   border-radius: 50%;
   color: var(--brand-ink);
 }
-.test-row.done .test-check {
+.test-cell-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.test-cell.done {
+  color: var(--muted);
+}
+.test-cell.done .test-cell-mark {
   border-color: var(--brand);
   background: var(--brand);
 }
-.test-row.next .test-check {
+.test-cell.next .test-cell-mark {
   border-color: var(--brand);
 }
-.test-body {
-  flex: 1;
-  min-width: 0;
+.test-cell.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--brand);
 }
-.test-title {
-  margin: 0;
-  font-weight: 600;
-}
-.test-row.done .test-title {
-  color: var(--muted);
-}
-.test-next {
-  color: var(--brand);
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-.test-hint {
-  margin: 2px 0 0;
-}
-.test-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
-}
-.test-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-.test-done-link {
-  display: inline-block;
-  margin-top: 6px;
-  color: var(--brand);
-  text-decoration: none;
-}
-.test-go {
-  flex: none;
-  white-space: nowrap;
+.test-cell:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 .tests-rules {
   margin: 0 0 24px;
