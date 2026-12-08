@@ -130,6 +130,10 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   await page.getByRole('link', { name: /Meu cabelo/ }).click()
   await expect(page.getByRole('heading', { name: 'Sua análise geral está liberada' })).toBeVisible()
 
+  // Objetivo primeiro: opções e as palavras da pessoa.
+  await page.getByRole('button', { name: 'Lavar, finalizar e esquecer o dia todo' }).click()
+  await page.getByRole('button', { name: 'Assumir o cabelo natural, sem alisar' }).click()
+  await page.getByLabel('Conta com as suas palavras').fill('Tomo banho, passo os produtos e ele seca pronto.')
   // Química: o "Qual?" e o "Quando?" só aparecem para quem fez.
   await expect(page.getByRole('radiogroup', { name: 'Qual?' })).toHaveCount(0)
   await page.getByRole('radio', { name: 'Já fiz e ainda tenho cabelo com química' }).click()
@@ -146,6 +150,8 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   await expect(page.getByRole('heading', { name: 'Ondulado 2C' })).toBeVisible()
   expect(calls).toHaveLength(1)
   expect(calls[0].answers).toEqual({
+    goals: ['practical', 'natural'],
+    goal_text: 'Tomo banho, passo os produtos e ele seca pronto.',
     chemical: 'has',
     chemical_kinds: ['selagem'],
     chemical_when: '6to12',
@@ -167,6 +173,7 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
 
   // A ficha
   await expect(page.getByText('tende a 3A no dia 2')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Seu objetivo' })).toContainText('Quero um cabelo prático')
   const zones = page.getByRole('region', { name: 'Por região' })
   await expect(zones.getByText('Nuca', { exact: true })).toBeVisible()
   await expect(zones).toContainText('Mais aberto e solto')
@@ -186,7 +193,7 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   const dl = await wait
   expect(dl.suggestedFilename()).toBe('Meu cabelo - ficha para o corte.pdf')
   const text = pdfText(readFileSync((await dl.path())!))
-  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'O que eu quero', 'Selagem']) expect(text).toContain(t)
+  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'OBJETIVO', 'Quero um cabelo pr', 'Para o corte: Ondas e cachos', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'Selagem']) expect(text).toContain(t)
 
   // De volta ao início: o atalho mostra o tipo.
   await page.goto('./#/')

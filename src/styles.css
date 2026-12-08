@@ -5746,3 +5746,12 @@ body::before {
   text-align: left;
   line-height: 1.25;
 }
+.hr-goal {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 3px solid var(--brand);
+  border-radius: 0 12px 12px 0;
+  background: var(--brand-soft);
+  font-style: italic;
+  line-height: 1.5;
+}

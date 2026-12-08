@@ -897,7 +897,9 @@ export interface PdfHairReport {
   history: string
   /** Respostas da pessoa: [rótulo, texto]. */
   facts: string[][]
-  /** O que a pessoa quer, em uma frase (vai num quadro, como recado). */
+  /** O objetivo, em primeira pessoa (vai no topo, num quadro, como recado). */
+  goal: string | null
+  /** O que quer do corte (linha embaixo do objetivo). */
   wants: string | null
   consider: string[]
   avoid: string[]
@@ -953,6 +955,14 @@ export async function hairReportPdf(opts: { banner: Banner; report: PdfHairRepor
   if (r.evolution) para(r.evolution, { style: 'italic', color: MUTED, size: 9 })
   y += 2
 
+  // O objetivo vem antes de tudo: é o que guia o corte.
+  if (r.goal || r.wants) {
+    section('Objetivo', 14)
+    if (r.goal) y = quoteBlock(doc, r.goal, y)
+    if (r.wants) para(`Para o corte: ${r.wants}`, { size: 9.5, color: MUTED, gap: 3 })
+    y += 1
+  }
+
   // Por região (2 colunas): é por região que se corta.
   const zones = r.zones.filter((z) => z.text)
   if (zones.length) {
@@ -1000,11 +1010,6 @@ export async function hairReportPdf(opts: { banner: Banner; report: PdfHairRepor
       y = notesBlock(doc, n.blocks, y) - 4
     }
     y += 2
-  }
-
-  if (r.wants) {
-    room(16)
-    y = quoteBlock(doc, r.wants, y)
   }
 
   if (r.consider.length) {

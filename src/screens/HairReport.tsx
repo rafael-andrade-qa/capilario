@@ -13,9 +13,11 @@ import {
   CHEMICAL_KINDS,
   CHEMICAL_WHEN,
   EMPTY_ANSWERS,
+  GOALS,
   HEAT,
   LENGTH,
   MAX_CUT_NOW,
+  MAX_GOAL,
   MAX_NOTE,
   WANTS,
   ZONES,
@@ -40,6 +42,11 @@ import { useHistory, useThumbUrls } from '../lib/state'
 
 const back = { label: 'Voltar ao diário', href: href('/') }
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+/** O objetivo em primeira pessoa (da IA); sem ele, as palavras da pessoa ou o que ela marcou. */
+function goalOf(r: Report): string {
+  const a = r.answers
+  return r.result.goal || a.goal_text || (a.goals ?? []).filter((g) => g in GOALS).map((g) => GOALS[g]).join('; ')
+}
 const titleOf = (r: Report) => [r.result.hair_type, r.result.tendency].filter(Boolean).join(' · ')
 
 function Progress({ done, total, label }: { done: number; total: number; label: string }) {
@@ -172,6 +179,13 @@ export function HairReport() {
       </section>
 
       {res.summary && <p className="hr-summary">{res.summary}</p>}
+
+      {goalOf(shown) && (
+        <section className="hr-section" aria-label="Seu objetivo">
+          <h3 className="hr-title">Seu objetivo</h3>
+          <blockquote className="hr-goal">{goalOf(shown)}</blockquote>
+        </section>
+      )}
 
       {reportPhotos.length > 0 && (
         <div className="hr-photos" role="group" aria-label="Fotos usadas">
@@ -345,7 +359,7 @@ function buildPdf(r: Report, photos: ReportPhoto[], urls: Record<string, string>
   const res = r.result
   const shots = photos.flatMap((p) => (urls[p.photo.storage_path] ? [{ label: p.label, url: urls[p.photo.storage_path], crop: p.photo.crop }] : []))
   const a = r.answers
-  const wants = [a.wants.map((w) => WANTS[w]).join('; '), a.length ? LENGTH[a.length] : '', a.note].filter(Boolean).join('. ')
+  const wants = [a.wants.filter((w) => w in WANTS).map((w) => WANTS[w]).join('; '), a.length ? LENGTH[a.length] : '', a.note].filter(Boolean).join('. ')
   return hairReportPdf({
     banner: {
       kicker: 'Ficha do cabelo · para o corte',
@@ -361,9 +375,10 @@ function buildPdf(r: Report, photos: ReportPhoto[], urls: Record<string, string>
       behavior: res.behavior,
       history: res.history,
       facts: answerLines(a)
-        .filter((f) => f.label !== 'Quer do próximo corte' && f.label !== 'Recado' && f.label !== 'Comprimento')
+        .filter((f) => !['Objetivo', 'Quer do próximo corte', 'Recado', 'Comprimento'].includes(f.label))
         .map((f) => [f.label.split(' (')[0], f.text]),
-      wants: wants ? `O que eu quero: ${wants}` : null,
+      goal: goalOf(r) || null,
+      wants: wants || null,
       consider: res.consider,
       avoid: res.avoid,
       styles: res.styles,
@@ -458,7 +473,7 @@ function ReportForm({
   onCancel: (() => void) | null
   onDone: (r: Report) => void
 }) {
-  const [a, setA] = useState<Answers>(initial)
+  const [a, setA] = useState<Answers>({ ...EMPTY_ANSWERS, ...initial })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof Answers>(k: K, v: Answers[K]) => setA((x) => ({ ...x, [k]: v }))
@@ -488,6 +503,24 @@ function ReportForm({
       </section>
 
       <div className="hr-form">
+        <Choices
+          label="Qual é o seu objetivo com o cabelo?"
+          hint="Marque quantas quiser"
+          options={GOALS}
+          value={a.goals}
+          onChange={(v) => set('goals', v)}
+          multi
+        />
+        <label className="field hr-q">
+          <span>Conta com as suas palavras</span>
+          <textarea
+            rows={3}
+            maxLength={MAX_GOAL}
+            value={a.goal_text}
+            placeholder="Ex.: quero um cabelo prático: tomo banho, passo os produtos e ele seca do jeito que eu gosto, pronto pro dia todo."
+            onChange={(e) => set('goal_text', e.target.value)}
+          />
+        </label>
         <Choices
           label="Já fez alguma química no cabelo?"
           hint="Progressiva, selagem, botox capilar, relaxamento, luzes, tintura…"

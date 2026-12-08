@@ -2,6 +2,7 @@
 export const SAMPLE_RESULT = {
   hair_type: 'Ondulado 2C',
   tendency: 'tende a 3A no dia 2',
+  goal: 'Quero um cabelo prático: lavo, passo os produtos e ele seca pronto para o dia, sem escova.',
   evolution: 'Em novembro as análises liam 2B; desde dezembro, 2C.',
   traits: ['fio médio', 'boa densidade', 'topo mais solto', 'nuca bem enrolada'],
   summary:

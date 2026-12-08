@@ -10,11 +10,12 @@ const ID2 = '7e66cb89-35fa-42ed-833c-e34df5b50cbb'
 describe('respostas', () => {
   it('limpa valores desconhecidos e tira tipo e data de química de quem nunca fez', () => {
     const a = cleanAnswers({ chemical: 'never', chemical_kinds: ['selagem'], chemical_when: 'lt3', heat: 'x', wants: ['waves', 'nada', 'waves'], cut_now: '  curto   dos lados ', note: 7 })
-    expect(a).toEqual({ chemical: 'never', chemical_kinds: [], chemical_when: '', heat: '', cut_now: 'curto dos lados', length: '', wants: ['waves'], note: '' })
+    expect(a).toEqual({ goals: [], goal_text: '', chemical: 'never', chemical_kinds: [], chemical_when: '', heat: '', cut_now: 'curto dos lados', length: '', wants: ['waves'], note: '' })
   })
   it('vira linhas legíveis (só o que foi respondido)', () => {
-    const a = cleanAnswers({ chemical: 'has', chemical_kinds: ['selagem', 'progressiva'], chemical_when: '6to12', heat: 'stopped', wants: ['waves', 'fringe'] })
+    const a = cleanAnswers({ goals: ['practical', 'x'], goal_text: ' Lavo e  esqueço ', chemical: 'has', chemical_kinds: ['selagem', 'progressiva'], chemical_when: '6to12', heat: 'stopped', wants: ['waves', 'fringe'] })
     expect(answerLines(a)).toEqual([
+      { label: 'Objetivo', text: 'Lavar, finalizar e esquecer o dia todo. "Lavo e esqueço"' },
       { label: 'Química', text: 'Já fiz e ainda tenho cabelo com química (Selagem, Progressiva); última há 6 meses a 1 ano' },
       { label: 'Calor (secador, escova, chapinha)', text: 'Usava quase todo dia, parei' },
       { label: 'Quer do próximo corte', text: 'Ondas e cachos mais marcados; Usar para a frente ou com franja' },

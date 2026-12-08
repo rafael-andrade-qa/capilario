@@ -58,12 +58,22 @@ export const WANTS = {
   less_volume: 'Cabelo menos armado',
   back: 'Conseguir usar para trás',
   fringe: 'Usar para a frente ou com franja',
-  easy: 'Pouco trabalho para arrumar',
   transition: 'Ir tirando a parte com química',
+} as const
+/** O objetivo com o cabelo (o porquê): é o que guia o corte e vai no topo do PDF. */
+export const GOALS = {
+  natural: 'Assumir o cabelo natural, sem alisar',
+  practical: 'Lavar, finalizar e esquecer o dia todo',
+  less_work: 'Menos trabalho no dia a dia',
+  style: 'Um visual que combine comigo',
+  comfort: 'Me sentir bem e confortável com ele',
 } as const
 
 type Key<T> = keyof T & string
 export interface Answers {
+  goals: Key<typeof GOALS>[]
+  /** O objetivo nas palavras da pessoa. */
+  goal_text: string
   chemical: Key<typeof CHEMICAL> | ''
   chemical_kinds: Key<typeof CHEMICAL_KINDS>[]
   chemical_when: Key<typeof CHEMICAL_WHEN> | ''
@@ -74,9 +84,10 @@ export interface Answers {
   note: string
 }
 
-export const EMPTY_ANSWERS: Answers = { chemical: '', chemical_kinds: [], chemical_when: '', heat: '', cut_now: '', length: '', wants: [], note: '' }
+export const EMPTY_ANSWERS: Answers = { goals: [], goal_text: '', chemical: '', chemical_kinds: [], chemical_when: '', heat: '', cut_now: '', length: '', wants: [], note: '' }
 export const MAX_CUT_NOW = 200
 export const MAX_NOTE = 300
+export const MAX_GOAL = 300
 
 const one = <T extends object>(map: T, v: unknown): Key<T> | '' => (typeof v === 'string' && v in map ? (v as Key<T>) : '')
 const many = <T extends object>(map: T, v: unknown): Key<T>[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is Key<T> => typeof x === 'string' && x in map))] : [])
@@ -88,6 +99,8 @@ export function cleanAnswers(raw: unknown): Answers {
   const chemical = one(CHEMICAL, r.chemical)
   const treated = chemical === 'has' || chemical === 'cut'
   return {
+    goals: many(GOALS, r.goals),
+    goal_text: line(r.goal_text, MAX_GOAL),
     chemical,
     chemical_kinds: treated ? many(CHEMICAL_KINDS, r.chemical_kinds) : [],
     chemical_when: treated ? one(CHEMICAL_WHEN, r.chemical_when) : '',
@@ -102,6 +115,8 @@ export function cleanAnswers(raw: unknown): Answers {
 /** As respostas em linhas ("Química: …"), para a IA e para o PDF. Sem resposta, a linha não entra. */
 export function answerLines(a: Answers): { label: string; text: string }[] {
   const out: { label: string; text: string }[] = []
+  const goals = (a.goals ?? []).filter((g) => g in GOALS).map((g) => GOALS[g])
+  if (goals.length || a.goal_text) out.push({ label: 'Objetivo', text: [goals.join('; '), a.goal_text ? `"${a.goal_text}"` : ''].filter(Boolean).join('. ') })
   if (a.chemical) {
     const kinds = a.chemical_kinds.map((k) => CHEMICAL_KINDS[k]).join(', ')
     const when = a.chemical_when ? `última há ${CHEMICAL_WHEN[a.chemical_when].toLowerCase()}` : ''
@@ -110,7 +125,8 @@ export function answerLines(a: Answers): { label: string; text: string }[] {
   if (a.heat) out.push({ label: 'Calor (secador, escova, chapinha)', text: HEAT[a.heat] })
   if (a.cut_now) out.push({ label: 'Corte de hoje', text: a.cut_now })
   if (a.length) out.push({ label: 'Comprimento', text: LENGTH[a.length] })
-  if (a.wants.length) out.push({ label: 'Quer do próximo corte', text: a.wants.map((w) => WANTS[w]).join('; ') })
+  const wants = a.wants.filter((w) => w in WANTS).map((w) => WANTS[w])
+  if (wants.length) out.push({ label: 'Quer do próximo corte', text: wants.join('; ') })
   if (a.note) out.push({ label: 'Recado', text: a.note })
   return out
 }
@@ -169,6 +185,8 @@ export const SYSTEM_PROMPT = `Você é um barbeiro e cabeleireiro especialista e
 Escreva em português do Brasil, para alguém que entende pouco de cabelo: frases curtas e concretas, com os termos do meio (2A–4C, definição, frizz, volume, dia 2, camadas, corte a seco, encolhimento) explicados pelo contexto quando não forem óbvios. Nada de enrolação.
 
 Como montar a ficha:
+- O objetivo da pessoa (o porquê) é o centro: todas as sugestões de corte e de cortes de referência precisam servir a ele. Se ela quer praticidade, o corte tem de secar pronto com a rotina dela, sem escova nem secador; se quer assumir o natural, nada que dependa de alisar.
+- goal: o objetivo em uma ou duas frases, em primeira pessoa e com as palavras dela, como se ela mesma falasse ao barbeiro (até 240 caracteres). Ex.: "Quero um cabelo prático: lavo, passo leave-in, creme e gelatina e ele seca pronto para o dia, sem escova e sem brigar com a onda natural." Se ela não contou o objetivo, vazio.
 - hair_type e tendency: pelo que as análises mais recentes e as fotos mostram (o cabelo muda, principalmente em transição). hair_type é só a classificação ("Ondulado 2C"); tendency até 50 caracteres ("tende a 3A no dia 2") ou vazio.
 - evolution: se a classificação mudou ao longo das datas, uma frase com os meses ("Em novembro as análises liam 2B; desde dezembro, 2C."). Se não mudou, vazio.
 - traits: até 4, curtas (até 35 caracteres): fio, densidade e o que mais ajuda a cortar.
@@ -189,6 +207,7 @@ export const REPORT_SCHEMA = {
   properties: {
     hair_type: { type: 'string' },
     tendency: { type: 'string' },
+    goal: { type: 'string' },
     evolution: { type: 'string' },
     traits: { type: 'array', items: { type: 'string' } },
     summary: { type: 'string' },
@@ -213,7 +232,7 @@ export const REPORT_SCHEMA = {
       },
     },
   },
-  required: ['hair_type', 'tendency', 'evolution', 'traits', 'summary', 'zones', 'behavior', 'history', 'routine', 'consider', 'avoid', 'styles'],
+  required: ['hair_type', 'tendency', 'goal', 'evolution', 'traits', 'summary', 'zones', 'behavior', 'history', 'routine', 'consider', 'avoid', 'styles'],
   additionalProperties: false,
 } as const
 
@@ -224,6 +243,8 @@ export const ZONE_LABEL: Record<Zone, string> = { nape: 'Nuca', sides: 'Laterais
 export interface HairReportResult {
   hair_type: string
   tendency: string
+  /** O objetivo em primeira pessoa (pode faltar em versões antigas). */
+  goal?: string
   evolution: string
   traits: string[]
   summary: string
@@ -289,6 +310,7 @@ export function parseResult(turn: Turn): HairReportResult {
   return {
     hair_type: hair,
     tendency: line(raw.tendency, 60),
+    goal: line(raw.goal, 300),
     evolution: line(raw.evolution, 200),
     traits: list(raw.traits, 4, 40),
     summary: line(raw.summary, 500),
