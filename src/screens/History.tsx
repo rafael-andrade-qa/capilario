@@ -16,6 +16,7 @@ import { PhotosNudge } from '../components/PlanCard'
 import { refreshPlan } from '../lib/plan'
 import { PdfIcon } from '../components/PdfShareSheet'
 import { MIN_TESTS, buildTestPlan, testShortTitle } from '../lib/testPlan'
+import { fetchReports, fetchStatus, progressOf, type HairReportStatus } from '../lib/hairReport'
 import { ROUTINE_STEPS, allFinalizations, diffRoutine, draftOf, finalizationsWith, schedule, stepOfCategory, type Routines, type RoutineStep } from '../lib/routine'
 
 /** A partir de quantos produtos a busca aparece (ao lado do "+", na mesma linha). */
@@ -151,6 +152,7 @@ export function History({
         </div>
       )}
 
+      {tab === 'dias' && experiments !== null && list.length > 0 && <HairCard />}
       {tab === 'dias' && experiments !== null && list.length > 0 && <DaysView experiments={list} all={all} routines={routines} urls={urls} saved={saved} />}
 
       {/* Busca e "+" numa linha só (com um produto só, só o "+", à direita). */}
@@ -200,6 +202,56 @@ function TestsCard({ experiments, routines }: { experiments: Experiment[]; routi
         <span className="tests-progress small-bar" aria-hidden="true">
           <span style={{ width: `${Math.round((plan.doneCount / total) * 100)}%` }} />
         </span>
+      </span>
+      <span className="shelf-chev" aria-hidden="true">
+        ›
+      </span>
+    </a>
+  )
+}
+
+/**
+ * Atalho para "Meu cabelo": com a análise geral feita, o tipo do cabelo; antes, quanto falta para
+ * liberar (aparece depois da primeira finalização analisada).
+ */
+function HairCard() {
+  const [info, setInfo] = useState<{ status: HairReportStatus; latest: string | null } | null>(null)
+  useEffect(() => {
+    let alive = true
+    Promise.all([fetchStatus(), fetchReports()])
+      .then(([status, reports]) => {
+        const r = reports[0]
+        if (alive) setInfo({ status, latest: r ? [r.result.hair_type, r.result.tendency].filter(Boolean).join(' · ') : null })
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!info || (!info.latest && info.status.analyzed === 0)) return null
+  const { status, latest } = info
+  const p = progressOf(status)
+  return (
+    <a className="card tests-card hair-card" href={href('/meu-cabelo')}>
+      <span className="tests-card-text">
+        <strong>Meu cabelo</strong>
+        {latest ? (
+          <span className="muted small">
+            {latest}
+            {status.ready ? ' · nova versão liberada' : ''}
+          </span>
+        ) : status.ready ? (
+          <span className="muted small">Análise geral liberada · toque para gerar</span>
+        ) : (
+          <>
+            <span className="muted small">
+              {p.done} de {p.total} finalizações analisadas para liberar a análise geral
+            </span>
+            <span className="tests-progress small-bar" aria-hidden="true">
+              <span style={{ width: `${Math.round((p.done / p.total) * 100)}%` }} />
+            </span>
+          </>
+        )}
       </span>
       <span className="shelf-chev" aria-hidden="true">
         ›

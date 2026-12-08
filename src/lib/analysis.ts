@@ -83,7 +83,7 @@ export function analysisPhotos(fin: Pick<Finalization, 'moments'>): { moment: St
 }
 
 /** Foto recortada como o app mostra (3:4), reduzida, em JPEG base64. */
-async function croppedBase64(url: string, crop: Crop | null | undefined): Promise<string> {
+export async function croppedBase64(url: string, crop: Crop | null | undefined): Promise<string> {
   const res = await fetch(url)
   if (!res.ok) throw new Error('foto')
   const bmp = await createImageBitmap(await res.blob())

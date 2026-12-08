@@ -5463,3 +5463,286 @@ body::before {
   background: var(--bg);
   border-top: 1px solid var(--line);
 }
+
+/* Meu cabelo (análise geral) */
+.hair-card {
+  margin-bottom: 12px;
+}
+.hr-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 40px;
+}
+.hr-page .page-header {
+  margin-bottom: -4px;
+}
+.hr-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hr-progress .tests-progress {
+  flex: 1;
+}
+.hr-locked,
+.hr-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hr-locked p,
+.hr-intro p {
+  margin: 0;
+}
+.hr-locked-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.hr-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--brand-soft);
+  border-color: transparent;
+}
+.hr-kicker {
+  color: var(--brand);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hr-type {
+  margin: 0;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: 1.9rem;
+  line-height: 1.1;
+}
+.hr-tendency {
+  margin: 0;
+  color: var(--brand);
+  font-weight: 600;
+}
+.hr-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-traits li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.82rem;
+}
+.hr-evolution {
+  margin: 4px 0 0;
+}
+.hr-summary {
+  margin: 0;
+  line-height: 1.5;
+}
+.hr-photos {
+  display: flex;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 16px;
+  scrollbar-width: none;
+}
+.hr-photos::-webkit-scrollbar {
+  display: none;
+}
+.hr-photo {
+  flex: 0 0 96px;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.hr-photo .photo-frame,
+.hr-photo img {
+  display: block;
+  width: 96px;
+  aspect-ratio: 3 / 4;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.hr-photo figcaption {
+  margin-top: 4px;
+  font-size: 0.68rem;
+  line-height: 1.25;
+}
+.hr-photos-small .hr-photo {
+  flex-basis: 64px;
+}
+.hr-photos-small .hr-photo .photo-frame,
+.hr-photos-small .hr-photo img {
+  width: 64px;
+  border-radius: 8px;
+}
+.hr-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hr-section p {
+  margin: 0;
+  line-height: 1.5;
+}
+.hr-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.hr-zones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.hr-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+.hr-zone strong {
+  color: var(--brand);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.hr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.45;
+}
+.hr-list li::marker {
+  color: var(--brand);
+}
+.hr-avoid li::marker {
+  color: var(--muted);
+}
+.hr-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+.hr-facts dd {
+  margin: 0;
+}
+.hr-barber {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hr-sub {
+  margin: 6px 0 0;
+  font-weight: 700;
+}
+.hr-styles {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hr-styles li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.hr-style-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hr-style-link {
+  flex: none;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+.hr-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hr-next {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hr-next p {
+  margin: 0;
+}
+.hr-versions {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+.hr-version {
+  display: flex;
+  width: 100%;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hr-version.on {
+  color: var(--brand);
+  font-weight: 700;
+}
+.hr-credit {
+  margin: 0;
+}
+.hr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.hr-q legend,
+.hr-q > span {
+  margin-bottom: 0;
+}
+.hr-hint {
+  margin: -4px 0 0;
+}
+.hr-q > .field-label {
+  margin: 0 0 8px;
+}
+.hr-q > .field-label + .hr-hint {
+  margin: -6px 0 10px;
+}
+.hr-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hr-choices .chip-btn {
+  min-height: 38px;
+  text-align: left;
+  line-height: 1.25;
+}

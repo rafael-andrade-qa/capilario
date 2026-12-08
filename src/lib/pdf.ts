@@ -887,3 +887,174 @@ export async function testPlanPdf(opts: { banner: Banner; base?: string | null; 
   footers(doc)
   return doc.output('blob')
 }
+
+/** Ficha do cabelo ("Meu cabelo") no PDF: o que o barbeiro ou cabeleireiro precisa antes do corte. */
+export interface PdfHairReport {
+  traits: string[]
+  evolution: string
+  zones: { label: string; text: string }[]
+  behavior: string[]
+  history: string
+  /** Respostas da pessoa: [rótulo, texto]. */
+  facts: string[][]
+  /** O que a pessoa quer, em uma frase (vai num quadro, como recado). */
+  wants: string | null
+  consider: string[]
+  avoid: string[]
+  styles: { name: string; why: string }[]
+  routine: string
+  photos: PdfPhoto[]
+  credit: string
+}
+
+export async function hairReportPdf(opts: { banner: Banner; report: PdfHairReport }): Promise<Blob> {
+  const r = opts.report
+  const [{ doc, lib }, assets, photos] = await Promise.all([newDoc(), bannerAssets(opts.banner), Promise.all(r.photos.map((p) => prepared(p, { w: 360 })))])
+  drawBanner(doc, lib, opts.banner, assets)
+  let y = CONTENT_Y
+  const room = (h: number) => {
+    if (y + h > BOTTOM) {
+      doc.addPage()
+      y = MARGIN
+    }
+  }
+  const para = (text: string, o: { size?: number; color?: RGB; style?: string; x?: number; w?: number; gap?: number } = {}) => {
+    const size = o.size ?? 9.5
+    doc.setFont('helvetica', o.style ?? 'normal')
+    doc.setFontSize(size)
+    const lines = doc.splitTextToSize(pdfSafe(text), o.w ?? NOTE_W) as string[]
+    const lh = size * 0.42 * 1.3
+    room(lines.length * lh + 1)
+    doc.setTextColor(...(o.color ?? TEXT))
+    doc.text(lines, o.x ?? MARGIN, y + size * 0.35, { lineHeightFactor: 1.3 })
+    y += lines.length * lh + (o.gap ?? 1.5)
+  }
+  const bullets = (items: string[], color: RGB = BRAND) => {
+    for (const t of items) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(9.5)
+      const lines = doc.splitTextToSize(pdfSafe(t), NOTE_W - 6) as string[]
+      const h = lines.length * 5 + 1
+      room(h)
+      doc.setFillColor(...color)
+      doc.circle(MARGIN + 1.3, y + 2.3, 0.9, 'F')
+      doc.setTextColor(...TEXT)
+      doc.text(lines, MARGIN + 5, y + 3.3, { lineHeightFactor: 1.3 })
+      y += h
+    }
+  }
+  const section = (title: string, firstLine = 10) => {
+    room(10 + firstLine)
+    y = sectionTitle(doc, title, y) + 2
+  }
+
+  // O cabelo em poucas palavras
+  if (r.traits.length) para(r.traits.join(' · '), { style: 'bold', size: 10 })
+  if (r.evolution) para(r.evolution, { style: 'italic', color: MUTED, size: 9 })
+  y += 2
+
+  // Por região (2 colunas): é por região que se corta.
+  const zones = r.zones.filter((z) => z.text)
+  if (zones.length) {
+    section('Por região', 24)
+    const colW = (NOTE_W - 4) / 2
+    for (let i = 0; i < zones.length; i += 2) {
+      const pair = zones.slice(i, i + 2)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(9)
+      const wrapped = pair.map((z) => doc.splitTextToSize(pdfSafe(z.text), colW - 8) as string[])
+      const h = Math.max(...wrapped.map((l) => l.length)) * 4.3 + 11
+      room(h + 3)
+      pair.forEach((z, j) => {
+        const x = MARGIN + j * (colW + 4)
+        doc.setFillColor(...SAND)
+        doc.roundedRect(x, y, colW, h, 2.5, 2.5, 'F')
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(8)
+        doc.setTextColor(...BRAND)
+        doc.setCharSpace(0.4)
+        doc.text(z.label.toUpperCase(), x + 4, y + 5.5)
+        doc.setCharSpace(0)
+        doc.setFont('helvetica', 'normal')
+        doc.setFontSize(9)
+        doc.setTextColor(...TEXT)
+        doc.text(wrapped[j], x + 4, y + 10.5, { lineHeightFactor: 1.3 })
+      })
+      y += h + 3
+    }
+    y += 1
+  }
+
+  if (r.behavior.length) {
+    section('Como ele se comporta')
+    bullets(r.behavior)
+    y += 2
+  }
+
+  if (r.history || r.facts.length) {
+    section('Histórico')
+    if (r.history) para(r.history, { gap: 1 })
+    if (r.facts.length) {
+      const n = wrapNotes(doc, [{ rows: r.facts }])
+      room(n.height)
+      y = notesBlock(doc, n.blocks, y) - 4
+    }
+    y += 2
+  }
+
+  if (r.wants) {
+    room(16)
+    y = quoteBlock(doc, r.wants, y)
+  }
+
+  if (r.consider.length) {
+    section('Vale considerar no corte')
+    bullets(r.consider)
+    y += 2
+  }
+  if (r.avoid.length) {
+    section('Evitar')
+    bullets(r.avoid, MUTED)
+    y += 2
+  }
+
+  if (r.styles.length) {
+    section('Cortes de referência')
+    for (const s of r.styles) {
+      para(s.name, { style: 'bold', size: 10, gap: 0.3 })
+      para(s.why, { color: MUTED, size: 9, gap: 2.5 })
+    }
+  }
+
+  if (r.routine) {
+    section('Rotina')
+    para(r.routine, { gap: 3 })
+  }
+
+  // Fotos (do melhor dia 2 recente e da última finalização), com momento, ângulo e data.
+  const shots = r.photos.map((p, i) => ({ p, img: photos[i] }))
+  if (shots.length) {
+    const n = Math.max(3, shots.length)
+    const gap = 4
+    const w = (NOTE_W - (n - 1) * gap) / n
+    const h = (w * 4) / 3
+    section('Fotos', h + 10)
+    shots.forEach(({ p, img }, i) => {
+      const x = MARGIN + i * (w + gap)
+      if (img) doc.addImage(img, 'JPEG', x, y, w, h, undefined, 'FAST')
+      else {
+        doc.setFillColor(...SAND)
+        doc.rect(x, y, w, h, 'F')
+      }
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(6.8)
+      doc.setTextColor(...MUTED)
+      doc.text((doc.splitTextToSize(p.label, w) as string[]).slice(0, 2), x + w / 2, y + h + 3.2, { align: 'center', lineHeightFactor: 1.2 })
+    })
+    y += h + 10
+  }
+
+  para(r.credit, { size: 8, color: MUTED, style: 'italic' })
+  footers(doc)
+  return doc.output('blob')
+}

@@ -22,6 +22,7 @@ const loadDay = () => import('./screens/FinalizationDetail')
 const loadAccount = () => import('./screens/Account')
 const loadTests = () => import('./screens/TestPlan')
 const loadProductsPdf = () => import('./screens/ProductsPdf')
+const loadHairReport = () => import('./screens/HairReport')
 const Legal = lazy(() => import('./screens/Legal').then((m) => ({ default: m.Legal })))
 const StageDetail = lazy(() => loadStageDetail().then((m) => ({ default: m.StageDetail })))
 const ProductEditRoute = lazy(() => loadProductEdit().then((m) => ({ default: m.ProductEditRoute })))
@@ -35,11 +36,12 @@ const FinalizationDetail = lazy(() => loadDay().then((m) => ({ default: m.Finali
 const Account = lazy(() => loadAccount().then((m) => ({ default: m.Account })))
 const TestPlan = lazy(() => loadTests().then((m) => ({ default: m.TestPlan })))
 const ProductsPdf = lazy(() => loadProductsPdf().then((m) => ({ default: m.ProductsPdf })))
+const HairReport = lazy(() => loadHairReport().then((m) => ({ default: m.HairReport })))
 
 function usePrefetchScreens() {
   useEffect(() => {
     const run = () => {
-      for (const load of [loadStageDetail, loadStageForm, loadProductEdit, loadCompare, loadGuide, loadRoutine, loadInsight, loadDay, loadAccount, loadTests, loadProductsPdf]) void load().catch(() => undefined)
+      for (const load of [loadStageDetail, loadStageForm, loadProductEdit, loadCompare, loadGuide, loadRoutine, loadInsight, loadDay, loadAccount, loadTests, loadProductsPdf, loadHairReport]) void load().catch(() => undefined)
     }
     const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback
     const id = idle ? idle(run) : window.setTimeout(run, 1500)
@@ -146,6 +148,7 @@ function Route({ userId }: { userId: string }) {
   if (path === '/conta') return <Account />
   if (path === '/testes') return <TestPlan />
   if (path === '/produtos/pdf') return <ProductsPdf />
+  if (path === '/meu-cabelo') return <HairReport />
   if (path === '/guia') return <Guide params={params} />
   if (path === '/rotina/nova') return <RoutineEditRoute finalizationId={null} params={params} />
   if ((m = match('/rotina/:id', path))) return <RoutineEditRoute finalizationId={m.id} params={params} />

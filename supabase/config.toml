@@ -447,6 +447,9 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
 
+[functions.hair-report]
+verify_jwt = false
+
 # Projeto no ar (capilario.com.br). `npx supabase config push` usa a base acima com estas
 # diferenças; o que não está aqui segue a base. Confira antes com `npx supabase config diff`.
 [remotes.production]
