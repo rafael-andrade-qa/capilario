@@ -40,10 +40,7 @@ export function DayWeather({ fin }: { fin: Finalization }) {
   )
 }
 
-/** Etapas que quase todo dia são iguais: vão para o fim dos selos. */
-const BASE_STEPS = new Set<RoutineStep>(['wash', 'condition', 'prep'])
-
-/** Selos da rotina (o tipo de cada produto); o que mudou desde a anterior vai primeiro, destacado. */
+/** Selos da rotina (o tipo de cada produto), na ordem das etapas; o que mudou desde a anterior vai destacado. */
 export function DayChips({
   experiment,
   items,
@@ -55,7 +52,6 @@ export function DayChips({
   byId: Map<string, Experiment>
   changed?: Set<RoutineStep>
 }) {
-  const sorted = sortRoutine(items)
   const chip = (it: RoutineItem) => {
     const e = byId.get(it.experiment_id)
     const label = e ? (productType(e.category)?.label ?? itemName(e)) : itemName(e)
@@ -66,16 +62,11 @@ export function DayChips({
       </li>
     )
   }
-  // O que mudou primeiro (é o que conta daquele dia); depois o que finaliza e a máscara; por
-  // último o de sempre (lavar, condicionar, preparar), que quase todo dia é igual.
-  const usual = (it: RoutineItem) => BASE_STEPS.has(it.step)
   return (
     <ul className="day-chips" aria-label="Rotina">
-      {sorted.filter((it) => changed.has(it.step)).map(chip)}
       {experiment.product_mode === 'none' && <li className="day-chip day-chip-none">Sem finalizador</li>}
       {items.length === 0 && experiment.product_mode === 'named' && <li className="day-chip">{productLabel(experiment)}</li>}
-      {sorted.filter((it) => !changed.has(it.step) && !usual(it)).map(chip)}
-      {sorted.filter((it) => !changed.has(it.step) && usual(it)).map(chip)}
+      {sortRoutine(items).map(chip)}
     </ul>
   )
 }

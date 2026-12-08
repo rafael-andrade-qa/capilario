@@ -72,8 +72,7 @@ test('nova finalização: igual à última, troca o shampoo e a máscara, e segu
   await expect(page.getByRole('tab', { name: 'Diário' })).toHaveAttribute('aria-selected', 'true')
   const day = page.getByRole('listitem', { name: /^Finalização de / }).first()
   // Selos curtos: o tipo de cada produto.
-  // Sem anterior para comparar: o que finaliza e a máscara primeiro; o de sempre (shampoo) no fim.
-  await expect(day.getByRole('list', { name: 'Rotina' }).getByRole('listitem')).toHaveText(['Máscara · H', 'Geleia', 'Shampoo'])
+  await expect(day.getByRole('list', { name: 'Rotina' }).getByRole('listitem')).toHaveText(['Shampoo', 'Máscara · H', 'Geleia'])
   await expect(page.getByLabel('Cronograma capilar')).toContainText('H')
 
   await page.getByRole('link', { name: '+ Nova finalização' }).click()
@@ -126,9 +125,8 @@ test('nova finalização: igual à última, troca o shampoo e a máscara, e segu
   // Em Dias, a mais nova destaca o que mudou; o cronograma ganha o N.
   const newest = page.getByRole('listitem', { name: /^Finalização de / }).first()
   await expect(newest.locator('.day-chip.changed')).toHaveText(['Shampoo', 'Máscara · N'])
-  // O que mudou vem primeiro; o de sempre depois.
-  await expect(newest.locator('.day-chip').nth(0)).toHaveText('Shampoo')
-  await expect(newest.locator('.day-chip').nth(1)).toHaveText('Máscara · N')
+  // Na ordem das etapas, mesmo com o destaque.
+  await expect(newest.locator('.day-chip')).toHaveText(['Shampoo', 'Máscara · N', 'Geleia'])
   // Os selos ficam numa linha só, mesmo com muitas etapas.
   const chips = newest.locator('.day-chip')
   const tops = await chips.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
