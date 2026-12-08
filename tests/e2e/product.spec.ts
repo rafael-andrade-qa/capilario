@@ -272,6 +272,8 @@ test('dia sem finalizador: vem da rotina sem finalizador, ganha o selo e não vi
   // No Diário, o dia mostra o selo; na aba Produtos, continua sem "Sem finalizador".
   await page.getByRole('tab', { name: 'Diário' }).click()
   await expect(page.locator('.day-chip-none', { hasText: 'Sem finalizador' }).first()).toBeVisible()
+  // O selo fica no fim, no lugar do finalizador (depois de shampoo, condicionador…).
+  await expect(page.locator('.day-chips').filter({ has: page.locator('.day-chip-none') }).first().locator('li').last()).toHaveClass(/day-chip-none/)
   await page.getByRole('tab', { name: 'Produtos' }).click()
   await expect(row(page, 'Sem finalizador')).toHaveCount(0)
 })

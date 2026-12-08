@@ -64,9 +64,10 @@ export function DayChips({
   }
   return (
     <ul className="day-chips" aria-label="Rotina">
-      {experiment.product_mode === 'none' && <li className="day-chip day-chip-none">Sem finalizador</li>}
       {items.length === 0 && experiment.product_mode === 'named' && <li className="day-chip">{productLabel(experiment)}</li>}
       {sortRoutine(items).map(chip)}
+      {/* No lugar do finalizador: depois do shampoo, condicionador e leave-in. */}
+      {experiment.product_mode === 'none' && <li className="day-chip day-chip-none">Sem finalizador</li>}
     </ul>
   )
 }
