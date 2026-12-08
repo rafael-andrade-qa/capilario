@@ -4654,8 +4654,7 @@ body::before {
 }
 .day-row .day-chips {
   margin: 0;
-  padding: 0;
-  pointer-events: none;
+  padding: 0 28px 0 0;
 }
 
 /* Tela do dia. */

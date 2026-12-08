@@ -46,11 +46,17 @@ export function History({
   useEffect(() => {
     if (experiments) void refreshPlan()
   }, [experiments])
-  const [tab, setTab] = useState<Tab>(readTab)
+  const [tab, setTab] = useState<Tab>(() => (saved ? 'dias' : readTab()))
   const pickTab = (t: Tab) => {
     setTab(t)
     writeTab(t)
   }
+  // Acabou de salvar uma finalização (de onde for, até dos testes): abre no Diário, para ver o dia.
+  useEffect(() => {
+    if (!saved) return
+    setTab('dias')
+    writeTab('dias')
+  }, [saved])
   const [query, setQuery] = useState('')
 
   const list = useMemo(() => sortHistory(experiments ?? []), [experiments])

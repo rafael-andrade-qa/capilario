@@ -72,7 +72,8 @@ test('nova finalização: igual à última, troca o shampoo e a máscara, e segu
   await expect(page.getByRole('tab', { name: 'Diário' })).toHaveAttribute('aria-selected', 'true')
   const day = page.getByRole('listitem', { name: /^Finalização de / }).first()
   // Selos curtos: o tipo de cada produto.
-  await expect(day.getByRole('list', { name: 'Rotina' }).getByRole('listitem')).toHaveText(['Shampoo', 'Máscara · H', 'Geleia'])
+  // Sem anterior para comparar: o que finaliza e a máscara primeiro; o de sempre (shampoo) no fim.
+  await expect(day.getByRole('list', { name: 'Rotina' }).getByRole('listitem')).toHaveText(['Máscara · H', 'Geleia', 'Shampoo'])
   await expect(page.getByLabel('Cronograma capilar')).toContainText('H')
 
   await page.getByRole('link', { name: '+ Nova finalização' }).click()
@@ -108,8 +109,11 @@ test('nova finalização: igual à última, troca o shampoo e a máscara, e segu
   await expect(page.locator('.moment-context')).toContainText('Geleia G')
   await page.getByTestId('gallery-input').setInputFiles([FRONT])
   await expect(page.getByText('Verificando…')).toHaveCount(0)
+  // Mesmo com a aba Produtos aberta por último, salvar leva para o Diário.
+  await page.evaluate(() => localStorage.setItem('capilar:inicio:aba', 'produtos'))
   await page.getByRole('button', { name: 'Salvar', exact: true }).click()
   await expect(page.getByText('Molhado salvo.')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Diário' })).toHaveAttribute('aria-selected', 'true')
 
   // A rotina foi gravada junto com o primeiro momento.
   const { data } = await admin.from('stages').select('finalization_id').eq('experiment_id', ids['Geleia G']).order('created_at', { ascending: false }).limit(1).single()
@@ -122,6 +126,9 @@ test('nova finalização: igual à última, troca o shampoo e a máscara, e segu
   // Em Dias, a mais nova destaca o que mudou; o cronograma ganha o N.
   const newest = page.getByRole('listitem', { name: /^Finalização de / }).first()
   await expect(newest.locator('.day-chip.changed')).toHaveText(['Shampoo', 'Máscara · N'])
+  // O que mudou vem primeiro; o de sempre depois.
+  await expect(newest.locator('.day-chip').nth(0)).toHaveText('Shampoo')
+  await expect(newest.locator('.day-chip').nth(1)).toHaveText('Máscara · N')
   // Os selos ficam numa linha só, mesmo com muitas etapas.
   const chips = newest.locator('.day-chip')
   const tops = await chips.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
