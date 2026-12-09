@@ -5755,3 +5755,13 @@ body::before {
   font-style: italic;
   line-height: 1.5;
 }
+.hr-face {
+  display: grid;
+  gap: 6px;
+}
+.hr-face p {
+  margin: 0;
+}
+.hr-face-title {
+  font-size: 1.15rem;
+}

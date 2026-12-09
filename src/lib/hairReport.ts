@@ -6,7 +6,7 @@ import { signedUrls } from './api'
 import { croppedBase64, type FinalizationAnalysis } from './analysis'
 import { ANGLES, ANGLE_LABEL, STAGE_LABEL, formatShortDate, type Finalization, type Photo, type StageType } from './domain'
 import { supabase } from './supabase'
-import { MAX_PHOTOS, type Answers, type HairReportResult } from '../../supabase/functions/hair-report/core'
+import { MAX_PHOTOS, faceRatios, summarizeFace, type Answers, type FaceMeasures, type FaceRatios, type HairReportResult } from '../../supabase/functions/hair-report/core'
 
 export {
   CHEMICAL,
@@ -14,6 +14,8 @@ export {
   CHEMICAL_WHEN,
   EMPTY_ANSWERS,
   EVERY,
+  FACE_LENGTH,
+  FACE_SHAPES,
   GOALS,
   HEAT,
   LENGTH,
@@ -26,8 +28,9 @@ export {
   ZONE_LABEL,
   answerLines,
   cleanAnswers,
+  faceTitle,
 } from '../../supabase/functions/hair-report/core'
-export type { Answers, HairReportResult, Zone } from '../../supabase/functions/hair-report/core'
+export type { Answers, FaceMeasures, FaceReading, HairReportResult, Zone } from '../../supabase/functions/hair-report/core'
 
 export interface HairReportStatus {
   analyzed: number
@@ -106,6 +109,38 @@ export function pickPhotos(finalizations: Finalization[], analyses: Map<string, 
   if (extraMoment) out.push(...momentPhotos(latest, extraMoment, ['front', 'back']))
   const seen = new Set<string>()
   return out.filter((p) => !seen.has(p.photo.id) && seen.add(p.photo.id)).slice(0, MAX_PHOTOS)
+}
+
+/** Fotos de frente para medir o rosto: as mais recentes, de qualquer momento. */
+export const FACE_PHOTOS = 8
+export function pickFacePhotos(finalizations: Finalization[]): Photo[] {
+  const out: { at: string; photo: Photo }[] = []
+  for (const f of finalizations)
+    for (const s of Object.values(f.moments)) {
+      const p = s?.photos.find((x) => x.angle === 'front')
+      if (p) out.push({ at: s!.captured_at || f.start, photo: p })
+    }
+  return out
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, FACE_PHOTOS)
+    .map((x) => x.photo)
+}
+
+/**
+ * Mede o rosto nas fotos de frente, no próprio aparelho, e devolve só os números (mediana).
+ * `landmarks` é o medidor (MediaPipe no app; nos testes, um falso). Poucas fotos boas: null.
+ */
+export async function measureFace(photos: Photo[], landmarks: (url: string) => Promise<number[][] | null>): Promise<FaceMeasures | null> {
+  if (photos.length < 3) return null
+  const urls = await signedUrls(photos.map((p) => p.storage_path)).catch(() => ({}) as Record<string, string>)
+  const ratios: FaceRatios[] = []
+  for (const p of photos) {
+    const url = urls[p.storage_path]
+    const pts = url ? await landmarks(url).catch(() => null) : null
+    const r = pts ? faceRatios(pts) : null
+    if (r) ratios.push(r)
+  }
+  return summarizeFace(ratios)
 }
 
 const MESSAGES: Record<string, string> = {

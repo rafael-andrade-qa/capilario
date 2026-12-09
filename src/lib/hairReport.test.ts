@@ -1,7 +1,25 @@
 // Meu cabelo: o núcleo da função (respostas, pedido, leitura) e a escolha das fotos no app.
-import { describe, expect, it } from 'vitest'
-import { ReportError, answerLines, buildContent, cleanAnswers, parseResult, validateInput, type PastAnalysis } from '../../supabase/functions/hair-report/core'
-import { pickPhotos, progressOf } from './hairReport'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  ReportError,
+  answerLines,
+  buildContent,
+  cleanAnswers,
+  cleanFace,
+  faceRatios,
+  faceTitle,
+  parseResult,
+  summarizeFace,
+  validateInput,
+  type PastAnalysis,
+} from '../../supabase/functions/hair-report/core'
+import { measureFace, pickFacePhotos, pickPhotos, progressOf } from './hairReport'
+
+// URLs assinadas falsas (o medidor do rosto pede as fotos por elas).
+vi.mock('./api', async (orig) => ({
+  ...(await orig<typeof import('./api')>()),
+  signedUrls: vi.fn(async (paths: string[]) => Object.fromEntries(paths.map((x) => [x, `u:${x}`]))),
+}))
 import type { Finalization, Photo, Stage, StageType } from './domain'
 
 const ID = '6e66cb89-35fa-42ed-833c-e34df5b50cbb'
@@ -10,7 +28,7 @@ const ID2 = '7e66cb89-35fa-42ed-833c-e34df5b50cbb'
 describe('respostas', () => {
   it('limpa valores desconhecidos e tira tipo e data de química de quem nunca fez', () => {
     const a = cleanAnswers({ chemical: 'never', chemical_kinds: ['selagem'], chemical_when: 'lt3', heat: 'x', wants: ['waves', 'nada', 'waves'], cut_now: '  curto   dos lados ', note: 7 })
-    expect(a).toEqual({ goals: [], goal_text: '', chemical: 'never', chemical_kinds: [], chemical_when: '', heat: '', cut_now: 'curto dos lados', length: '', wants: ['waves'], note: '' })
+    expect(a).toEqual({ goals: [], goal_text: '', chemical: 'never', chemical_kinds: [], chemical_when: '', heat: '', cut_now: 'curto dos lados', length: '', wants: ['waves'], note: '', face: null })
   })
   it('vira linhas legíveis (só o que foi respondido)', () => {
     const a = cleanAnswers({ goals: ['practical', 'x'], goal_text: ' Lavo e  esqueço ', chemical: 'has', chemical_kinds: ['selagem', 'progressiva'], chemical_when: '6to12', heat: 'stopped', wants: ['waves', 'fringe'] })
@@ -134,5 +152,92 @@ describe('progressOf', () => {
   it('primeira: de 10; depois: de 5 desde a última', () => {
     expect(progressOf({ analyzed: 9, since_last: 9, last_at: null, min: 10, every: 5, ready: false })).toEqual({ done: 9, total: 10, first: true })
     expect(progressOf({ analyzed: 14, since_last: 2, last_at: '2026-12-08', min: 10, every: 5, ready: false })).toEqual({ done: 2, total: 5, first: false })
+  })
+})
+
+// ---------- rosto ----------
+
+/** Rosto de mentira: só os pontos que as medidas usam (maçãs com 100 de largura). */
+function points(over: Record<number, number[]> = {}): number[][] {
+  const P = Array.from({ length: 478 }, () => [0, 0, 0])
+  const base: Record<number, number[]> = {
+    234: [-50, 0, 0], 454: [50, 0, 0], 1: [0, 0, 10],
+    10: [0, -60, 0], 152: [0, 75, 0],
+    54: [-41, -40, 0], 284: [41, -40, 0], 21: [-46, -30, 0], 251: [46, -30, 0],
+    172: [-39, 40, 0], 397: [39, 40, 0],
+  }
+  for (const [k, v] of Object.entries({ ...base, ...over })) P[+k] = v
+  return P
+}
+
+describe('rosto', () => {
+  it('mede as proporções pelas maçãs e recusa a cabeça virada', () => {
+    const r = faceRatios(points())!
+    expect(r.len).toBeCloseTo(1.35)
+    expect(r.fore).toBeCloseTo(0.82)
+    expect(r.temple).toBeCloseTo(0.92)
+    expect(r.jaw).toBeCloseTo(0.78)
+    expect(r.jaw_angle).toBeGreaterThan(90)
+    expect(faceRatios(points({ 1: [30, 0, 10] }))).toBeNull()
+    expect(faceRatios([])).toBeNull()
+  })
+  it('mediana de pelo menos 3 fotos; o comprimento sai dos números', () => {
+    const r = faceRatios(points())!
+    expect(summarizeFace([r, r])).toBeNull()
+    const m = summarizeFace([r, { ...r, len: 1.3 }, { ...r, len: 1.4 }])!
+    expect(m).toMatchObject({ photos: 3, len: 1.35, length: 'longo' })
+    expect(summarizeFace([r, r, { ...r, len: 1.1 }].map((x) => ({ ...x, len: 1.15 })))!.length).toBe('medio')
+    expect(summarizeFace([r, r, r].map((x) => ({ ...x, len: 1.0 })))!.length).toBe('curto')
+  })
+  it('do app só aceita números plausíveis e recalcula o comprimento', () => {
+    const ok = { photos: 8, len: 1.35, fore: 0.9, temple: 0.97, jaw: 0.8, jaw_angle: 135.5, length: 'curto' }
+    expect(cleanFace(ok)).toEqual({ ...ok, length: 'longo' })
+    expect(cleanFace({ ...ok, len: 5 })).toBeNull()
+    expect(cleanFace({ ...ok, photos: 1 })).toBeNull()
+    expect(cleanFace('x')).toBeNull()
+    expect(cleanAnswers({ face: { ...ok, mesh: [[1, 2]] } }).face).toEqual({ ...ok, length: 'longo' })
+  })
+  it('vai para a IA com o rosto médio ao lado; sem medidas, a IA é avisada', () => {
+    const face = cleanFace({ photos: 8, len: 1.35, fore: 0.9, temple: 0.97, jaw: 0.8, jaw_angle: 135 })
+    const img = { photo_id: ID, label: 'Seco · Frente · 06/12', data: 'AAAA' }
+    const withFace = (buildContent({ answers: { ...cleanAnswers({}), face }, images: [img] }, [])[0] as { text: string }).text
+    expect(withFace).toContain('mediana de 8 fotos de frente')
+    expect(withFace).toContain('1,35 (rosto médio: 1,15) → rosto mais longo que a média')
+    const without = (buildContent({ answers: cleanAnswers({}), images: [img] }, [])[0] as { text: string }).text
+    expect(without).toContain('não mediu o rosto')
+  })
+  it('a leitura do rosto só entra quando a pessoa mediu', () => {
+    const turn = (face: unknown) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ hair_type: 'Ondulado 2C', face }) }] })
+    const face = { shape: 'oval', second: 'retangular', features: ['entradas', 'testa alta', 'queixo fino', 'x'], why: 'Mais longo que largo.' }
+    expect(parseResult(turn(face)).face).toBeUndefined()
+    expect(parseResult(turn(face), true).face).toEqual({ shape: 'oval', second: 'retangular', features: ['entradas', 'testa alta', 'queixo fino'], why: 'Mais longo que largo.' })
+    expect(parseResult(turn({ ...face, second: 'oval' }), true).face?.second).toBeNull()
+    expect(parseResult(turn({ ...face, shape: 'nenhum' }), true).face).toBeUndefined()
+  })
+  it('título com o comprimento medido', () => {
+    const m = cleanFace({ photos: 8, len: 1.35, fore: 0.9, temple: 0.97, jaw: 0.8, jaw_angle: 135 })
+    const oval = { shape: 'oval' as const, second: null, features: [], why: '' }
+    expect(faceTitle(oval, m)).toBe('Oval alongado')
+    expect(faceTitle({ ...oval, shape: 'retangular' }, m)).toBe('Retangular')
+    expect(faceTitle(oval, null)).toBe('Oval')
+  })
+  it('fotos de frente mais recentes, de qualquer momento', () => {
+    const a = fin('a', '2026-12-01T10:00:00Z', { wet: ['front', 'back'], dry: ['front'] })
+    const b = fin('b', '2026-12-05T10:00:00Z', { dry: ['back'], next_day: ['front'] })
+    expect(pickFacePhotos([a, b]).map((p) => p.angle)).toEqual(['front', 'front', 'front'])
+    expect(pickFacePhotos([a, b])).toHaveLength(3)
+  })
+  it('mede no aparelho: ignora foto sem rosto ou virada e devolve só os números', async () => {
+    const photos = [photo('front'), photo('front'), photo('front'), photo('front')]
+    const byUrl: Record<string, number[][] | null> = {
+      [`u:${photos[0].storage_path}`]: points(),
+      [`u:${photos[1].storage_path}`]: points({ 152: [0, 70, 0] }),
+      [`u:${photos[2].storage_path}`]: null,
+      [`u:${photos[3].storage_path}`]: points({ 152: [0, 80, 0] }),
+    }
+    const m = await measureFace(photos, async (u) => byUrl[u] ?? null)
+    expect(m).toMatchObject({ photos: 3, len: 1.35, length: 'longo' })
+    expect(Object.keys(m!).sort()).toEqual(['fore', 'jaw', 'jaw_angle', 'len', 'length', 'photos', 'temple'])
+    expect(await measureFace(photos.slice(0, 2), async () => points())).toBeNull()
   })
 })

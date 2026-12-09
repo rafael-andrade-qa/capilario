@@ -901,6 +901,8 @@ export interface PdfHairReport {
   goal: string | null
   /** O que quer do corte (linha embaixo do objetivo). */
   wants: string | null
+  /** Formato do rosto: título ("Oval alongado") e a explicação. */
+  face?: { title: string; text: string } | null
   consider: string[]
   avoid: string[]
   styles: { name: string; why: string }[]
@@ -960,6 +962,14 @@ export async function hairReportPdf(opts: { banner: Banner; report: PdfHairRepor
     section('Objetivo', 14)
     if (r.goal) y = quoteBlock(doc, r.goal, y)
     if (r.wants) para(`Para o corte: ${r.wants}`, { size: 9.5, color: MUTED, gap: 3 })
+    y += 1
+  }
+
+  // Formato do rosto: o barbeiro corta para o rosto também.
+  if (r.face) {
+    section('Formato do rosto', 12)
+    para(r.face.title, { style: 'bold', size: 11, gap: 1 })
+    if (r.face.text) para(r.face.text, { gap: 3 })
     y += 1
   }
 

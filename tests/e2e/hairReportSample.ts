@@ -28,6 +28,12 @@ export const SAMPLE_RESULT = {
     'Cuidado com o encolhimento nas laterais: cortar menos do que parece.',
   ],
   avoid: ['Navalha e tesoura desfiadeira: abrem a onda e aumentam o frizz.', 'Repicar a frente molhada: ela encolhe e sobe.'],
+  face: {
+    shape: 'oval',
+    second: 'retangular',
+    features: ['entradas nas têmporas', 'testa alta'],
+    why: 'O rosto é mais comprido que largo e afina suave até o queixo.',
+  },
   styles: [
     { name: 'Shag ondulado', why: 'Camadas que tiram peso do topo e deixam a onda aparecer no cabelo todo.', search: 'shag ondulado' },
     { name: 'Textured crop', why: 'Laterais mais baixas e textura em cima, para quem quer menos manutenção.', search: 'textured crop cabelo ondulado' },

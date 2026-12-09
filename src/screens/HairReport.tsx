@@ -7,12 +7,14 @@ import { PageSkeleton } from '../components/Skeleton'
 import { PdfIcon, PdfShareSheet } from '../components/PdfShareSheet'
 import { PhotoView } from '../components/PhotoView'
 import { fetchAnalyses } from '../lib/analysis'
+import { faceLandmarksUrl } from '../lib/faces'
 import type { Photo } from '../lib/domain'
 import {
   CHEMICAL,
   CHEMICAL_KINDS,
   CHEMICAL_WHEN,
   EMPTY_ANSWERS,
+  FACE_SHAPES,
   GOALS,
   HEAT,
   LENGTH,
@@ -23,13 +25,17 @@ import {
   ZONES,
   ZONE_LABEL,
   answerLines,
+  faceTitle,
   fetchReports,
   fetchStatus,
   generateReport,
+  measureFace,
+  pickFacePhotos,
   pickPhotos,
   progressOf,
   searchUrl,
   type Answers,
+  type FaceReading,
   type HairReport as Report,
   type HairReportStatus,
   type ReportPhoto,
@@ -46,6 +52,10 @@ const dateOf = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day:
 function goalOf(r: Report): string {
   const a = r.answers
   return r.result.goal || a.goal_text || (a.goals ?? []).filter((g) => g in GOALS).map((g) => GOALS[g]).join('; ')
+}
+/** "Tende a retangular. Rosto mais longo que largo… Traços: entradas, …" (tela e PDF). */
+function faceText(f: FaceReading): string {
+  return [f.second ? `Tende a ${FACE_SHAPES[f.second].toLowerCase()}.` : '', f.why, f.features.length ? `Traços: ${f.features.join(', ')}.` : ''].filter(Boolean).join(' ')
 }
 const titleOf = (r: Report) => [r.result.hair_type, r.result.tendency].filter(Boolean).join(' · ')
 
@@ -106,6 +116,7 @@ export function HairReport() {
     return m
   }, [finals])
   const picked = useMemo(() => (analyses ? pickPhotos(finals, analyses) : []), [finals, analyses])
+  const facePhotos = useMemo(() => pickFacePhotos(finals), [finals])
   const report = reports?.find((r) => r.id === view) ?? reports?.[0] ?? null
   const reportPhotos = useMemo(
     () => (report ? report.photos.flatMap((p) => (photoById.get(p.photo_id) ? [{ photo: photoById.get(p.photo_id)!, label: p.label }] : [])) : []),
@@ -133,6 +144,7 @@ export function HairReport() {
       <ReportForm
         initial={latest?.answers ?? EMPTY_ANSWERS}
         photos={picked}
+        facePhotos={facePhotos}
         urls={urls}
         analyzed={status.analyzed}
         onCancel={latest ? () => setEditing(false) : null}
@@ -184,6 +196,28 @@ export function HairReport() {
         <section className="hr-section" aria-label="Seu objetivo">
           <h3 className="hr-title">Seu objetivo</h3>
           <blockquote className="hr-goal">{goalOf(shown)}</blockquote>
+        </section>
+      )}
+
+      {res.face && (
+        <section className="hr-section" aria-label="Formato do rosto">
+          <h3 className="hr-title">Formato do rosto</h3>
+          <div className="card hr-face">
+            <strong className="hr-face-title">{faceTitle(res.face, shown.answers.face)}</strong>
+            {res.face.second && <span className="muted small">tende a {FACE_SHAPES[res.face.second].toLowerCase()}</span>}
+            {res.face.why && <p>{res.face.why}</p>}
+            {res.face.features.length > 0 && (
+              <ul className="hr-traits" aria-label="Traços do rosto">
+                {res.face.features.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            )}
+            <p className="muted small">
+              Medido em {shown.answers.face?.photos ?? 'várias'} fotos de frente, no seu celular. Não bate com o que você vê no espelho? Na próxima versão, conte em "Quer
+              contar mais alguma coisa?".
+            </p>
+          </div>
         </section>
       )}
 
@@ -379,6 +413,7 @@ function buildPdf(r: Report, photos: ReportPhoto[], urls: Record<string, string>
         .map((f) => [f.label.split(' (')[0], f.text]),
       goal: goalOf(r) || null,
       wants: wants || null,
+      face: res.face ? { title: `Rosto ${faceTitle(res.face, a.face).toLowerCase()}`, text: faceText(res.face) } : null,
       consider: res.consider,
       avoid: res.avoid,
       styles: res.styles,
@@ -458,9 +493,12 @@ function Choices<K extends string>({
   )
 }
 
+const FACE_OK = { yes: 'Sim, pode medir', no: 'Agora não' } as const
+
 function ReportForm({
   initial,
   photos,
+  facePhotos,
   urls,
   analyzed,
   onCancel,
@@ -468,26 +506,34 @@ function ReportForm({
 }: {
   initial: Answers
   photos: ReportPhoto[]
+  facePhotos: Photo[]
   urls: Record<string, string>
   analyzed: number
   onCancel: (() => void) | null
   onDone: (r: Report) => void
 }) {
   const [a, setA] = useState<Answers>({ ...EMPTY_ANSWERS, ...initial })
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'' | 'face' | 'ai'>('')
+  const [faceOk, setFaceOk] = useState<keyof typeof FACE_OK | ''>(initial.face ? 'yes' : '')
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof Answers>(k: K, v: Answers[K]) => setA((x) => ({ ...x, [k]: v }))
   const one = <T extends string>(v: T | '') => (v ? [v] : [])
   const treated = a.chemical === 'has' || a.chemical === 'cut'
 
   async function submit() {
-    setBusy(true)
     setError(null)
     try {
-      onDone(await generateReport(a, photos))
+      // O rosto é medido aqui no aparelho; só os números vão junto (e só com o ok da pessoa).
+      let face = null
+      if (faceOk === 'yes') {
+        setBusy('face')
+        face = await measureFace(facePhotos, faceLandmarksUrl).catch(() => null)
+      }
+      setBusy('ai')
+      onDone(await generateReport({ ...a, face }, photos))
     } catch (e) {
       setError((e as Error).message)
-      setBusy(false)
+      setBusy('')
     }
   }
 
@@ -553,6 +599,15 @@ function ReportForm({
         </label>
         <Choices label="E o comprimento?" options={LENGTH} value={one(a.length)} onChange={(v) => set('length', v[0] ?? '')} />
         <Choices label="O que você quer do próximo corte?" hint="Marque quantas quiser" options={WANTS} value={a.wants} onChange={(v) => set('wants', v)} multi />
+        {facePhotos.length >= 3 && (
+          <Choices
+            label="Quer incluir o formato do rosto?"
+            hint="O corte também depende do rosto. O app mede o seu nas fotos de frente, aqui no celular, e guarda só o resultado (ex.: oval alongado), nunca o mapa do rosto."
+            options={FACE_OK}
+            value={one(faceOk)}
+            onChange={(v) => setFaceOk(v[0] ?? '')}
+          />
+        )}
         <label className="field hr-q">
           <span>Quer contar mais alguma coisa?</span>
           <textarea rows={2} maxLength={MAX_NOTE} value={a.note} placeholder="Ex.: tenho um redemoinho na coroa" onChange={(e) => set('note', e.target.value)} />
@@ -575,8 +630,8 @@ function ReportForm({
 
       {error && <p className="alert alert-error">{error}</p>}
       <div className="hr-cta">
-        <button type="button" className="btn btn-primary btn-block" disabled={busy || !photos.length} onClick={() => void submit()}>
-          {busy ? 'Juntando as suas análises…' : 'Gerar minha análise geral'}
+        <button type="button" className="btn btn-primary btn-block" disabled={!!busy || !photos.length} onClick={() => void submit()}>
+          {busy === 'face' ? 'Medindo o rosto…' : busy ? 'Juntando as suas análises…' : 'Gerar minha análise geral'}
         </button>
         {busy && <p className="muted small center">Leva uns 30 segundos. Não feche o app.</p>}
       </div>

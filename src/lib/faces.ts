@@ -5,7 +5,7 @@
 // O modelo de rosto é de "curta distância": acha bem rostos grandes na imagem. Foto de tripé, de
 // longe, tem rosto pequeno; por isso procuramos em várias escalas: a imagem inteira e, se não
 // achar com confiança, quadrados sobrepostos na parte de cima da foto (onde fica o rosto).
-import type { FaceDetector, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision'
+import type { FaceDetector, FaceLandmarker, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision'
 import { searchTiles, type Box } from './framing'
 
 const base = import.meta.env.BASE_URL
@@ -13,6 +13,7 @@ type Fileset = Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>
 let fileset: Promise<Fileset> | null = null
 let detector: Promise<FaceDetector | null> | null = null
 let segmenter: Promise<ImageSegmenter | null> | null = null
+let landmarker: Promise<FaceLandmarker | null> | null = null
 
 function vision() {
   fileset ??= import('@mediapipe/tasks-vision').then(({ FilesetResolver }) => FilesetResolver.forVisionTasks(`${base}mediapipe/${import.meta.env.VITE_MEDIAPIPE_VERSION}`))
@@ -177,6 +178,56 @@ export async function analyzePhoto(image: Blob): Promise<Analysis | null> {
     const face = await findFace(bmp, canvas).catch(() => null)
     const hair = await findHair(bmp, canvas).catch(() => null)
     return { W, H, face, hair }
+  } finally {
+    bmp.close()
+  }
+}
+
+// ---------- pontos do rosto (formato do rosto, em "Meu cabelo") ----------
+// 478 pontos em 3D (modelo de ~3,8 MB, baixado só quando a pessoa aceita medir). Só os pontos
+// saem daqui, e nem eles vão para o servidor: quem usa calcula as proporções e manda os números.
+
+function loadLandmarker(): Promise<FaceLandmarker | null> {
+  landmarker ??= (async () => {
+    try {
+      const { FaceLandmarker } = await import('@mediapipe/tasks-vision')
+      return await FaceLandmarker.createFromOptions(await vision(), {
+        baseOptions: { modelAssetPath: `${base}models/face_landmarker.task`, delegate: 'CPU' },
+        runningMode: 'IMAGE',
+        numFaces: 1,
+      })
+    } catch {
+      landmarker = null // tenta de novo na próxima vez
+      return null
+    }
+  })()
+  return landmarker
+}
+
+const LANDMARK_PX = 1024
+
+/** Pontos 3D do rosto numa foto salva (x e y em pixels, z na escala de x). Sem rosto: null. */
+export async function faceLandmarksUrl(url: string): Promise<number[][] | null> {
+  const lm = await loadLandmarker()
+  if (!lm) return null
+  let bmp: ImageBitmap
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    bmp = await createImageBitmap(await res.blob())
+  } catch {
+    return null
+  }
+  try {
+    const s = Math.min(1, LANDMARK_PX / Math.max(bmp.width, bmp.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bmp.width * s))
+    canvas.height = Math.max(1, Math.round(bmp.height * s))
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+    const pts = lm.detect(canvas).faceLandmarks[0]
+    return pts ? pts.map((p) => [p.x * canvas.width, p.y * canvas.height, p.z * canvas.width]) : null
+  } catch {
+    return null
   } finally {
     bmp.close()
   }

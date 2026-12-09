@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
 
     const past = await pastAnalyses(headers)
     const { turn, model } = await askClaude(apiKey, buildContent(input, past), input.images.length)
-    const result = parseResult(turn)
+    const result = parseResult(turn, !!input.answers.face)
     const usage = { input_tokens: turn.usage?.input_tokens ?? 0, output_tokens: turn.usage?.output_tokens ?? 0, cost_usd: costUsd(model, turn.usage) }
 
     const save = await fetch(rest('hair_reports'), {

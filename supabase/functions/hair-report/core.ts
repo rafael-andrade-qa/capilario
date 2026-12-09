@@ -70,6 +70,117 @@ export const GOALS = {
 } as const
 
 type Key<T> = keyof T & string
+
+// ---------- rosto ----------
+// O formato do rosto sai das medidas que o MediaPipe tira no celular da pessoa (só os números
+// chegam aqui, nunca o mapa do rosto) e da leitura da IA nas fotos de frente. O comprimento é
+// decidido pelos números: no teste, a IA sozinha sempre achou o rosto "médio" (selfie engana).
+export const FACE_SHAPES = {
+  oval: 'Oval',
+  redondo: 'Redondo',
+  quadrado: 'Quadrado',
+  retangular: 'Retangular',
+  coracao: 'Coração',
+  diamante: 'Diamante',
+  triangular: 'Triangular',
+} as const
+export type FaceShape = Key<typeof FACE_SHAPES>
+export const FACE_LENGTH = { curto: 'mais curto que a média', medio: 'na média', longo: 'mais longo que a média' } as const
+export type FaceLength = Key<typeof FACE_LENGTH>
+/** O rosto médio do modelo do MediaPipe, nas mesmas medidas (referência para a IA). */
+export const FACE_REF = { len: 1.153, fore: 0.819, temple: 0.925, jaw: 0.775, jaw_angle: 132 } as const
+/** Comprimento a partir do qual o rosto é "longo" (ou "curto"), medido como em faceRatios. */
+export const FACE_LONG = 1.27
+export const FACE_SHORT = 1.08
+export const FACE_MIN_PHOTOS = 3
+
+export interface FaceRatios {
+  /** Do alto da testa visível ao queixo ÷ largura das maçãs (não chega à linha do cabelo). */
+  len: number
+  /** Largura da testa ÷ maçãs. */
+  fore: number
+  /** Largura das têmporas ÷ maçãs. */
+  temple: number
+  /** Largura da mandíbula (na altura da boca) ÷ maçãs. */
+  jaw: number
+  /** Ângulo da mandíbula, em graus (menor = mais quadrada). */
+  jaw_angle: number
+}
+export interface FaceMeasures extends FaceRatios {
+  /** Quantas fotos de frente entraram na mediana. */
+  photos: number
+  length: FaceLength
+}
+
+/**
+ * Proporções do rosto a partir dos pontos 3D do MediaPipe (x e y em pixels, z na escala de x).
+ * Em 3D, a inclinação da cabeça quase não muda as medidas. Cabeça virada para o lado: null.
+ */
+export function faceRatios(P: readonly (readonly number[])[]): FaceRatios | null {
+  if (P.length < 468) return null
+  const d = (a: number, b: number) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], (P[a][2] ?? 0) - (P[b][2] ?? 0))
+  const ang = (a: number, b: number, c: number) => {
+    const u = [0, 1, 2].map((k) => (P[a][k] ?? 0) - (P[b][k] ?? 0))
+    const v = [0, 1, 2].map((k) => (P[c][k] ?? 0) - (P[b][k] ?? 0))
+    return (Math.acos(u.reduce((s, x, k) => s + x * v[k], 0) / (Math.hypot(...u) * Math.hypot(...v))) * 180) / Math.PI
+  }
+  const cheek = d(234, 454)
+  if (!(cheek > 0)) return null
+  // Ponta do nariz (1) equidistante das bordas do rosto: de frente. Virado, as medidas mentem.
+  if (Math.abs(d(1, 234) - d(1, 454)) / cheek > 0.15) return null
+  return {
+    len: d(10, 152) / cheek,
+    fore: d(54, 284) / cheek,
+    temple: d(21, 251) / cheek,
+    jaw: d(172, 397) / cheek,
+    jaw_angle: (ang(234, 172, 152) + ang(454, 397, 152)) / 2,
+  }
+}
+
+const median = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b)
+  const m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+const round = (x: number, k = 3) => Math.round(x * 10 ** k) / 10 ** k
+export const faceLengthOf = (len: number): FaceLength => (len >= FACE_LONG ? 'longo' : len <= FACE_SHORT ? 'curto' : 'medio')
+
+/** Mediana de várias fotos (tira o erro de uma foto torta). Menos de 3 fotos boas: null. */
+export function summarizeFace(list: FaceRatios[]): FaceMeasures | null {
+  if (list.length < FACE_MIN_PHOTOS) return null
+  const m = (k: keyof FaceRatios) => median(list.map((r) => r[k]))
+  const len = round(m('len'))
+  return { photos: list.length, len, fore: round(m('fore')), temple: round(m('temple')), jaw: round(m('jaw')), jaw_angle: round(m('jaw_angle'), 1), length: faceLengthOf(len) }
+}
+
+const num = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : null)
+
+/** Medidas que chegam do app: só números plausíveis; o comprimento é recalculado aqui. */
+export function cleanFace(raw: unknown): FaceMeasures | null {
+  if (!raw || typeof raw !== 'object') return null
+  const r = raw as Record<string, unknown>
+  const photos = num(r.photos, FACE_MIN_PHOTOS, 20)
+  const len = num(r.len, 0.8, 1.8)
+  const fore = num(r.fore, 0.5, 1.3)
+  const temple = num(r.temple, 0.5, 1.3)
+  const jaw = num(r.jaw, 0.4, 1.2)
+  const jawAngle = num(r.jaw_angle, 90, 175)
+  if (photos == null || len == null || fore == null || temple == null || jaw == null || jawAngle == null) return null
+  return { photos: Math.round(photos), len: round(len), fore: round(fore), temple: round(temple), jaw: round(jaw), jaw_angle: round(jawAngle, 1), length: faceLengthOf(len) }
+}
+
+const br = (x: number, k = 2) => x.toFixed(k).replace('.', ',')
+/** As medidas em linhas, com o rosto médio ao lado (para a IA). */
+export function faceLines(f: FaceMeasures): string[] {
+  return [
+    `- Comprimento (do alto da testa visível ao queixo; não chega à linha do cabelo) ÷ largura das maçãs: ${br(f.len)} (rosto médio: ${br(FACE_REF.len)}) → rosto ${FACE_LENGTH[f.length]}`,
+    `- Largura da testa ÷ maçãs: ${br(f.fore)} (médio: ${br(FACE_REF.fore)})`,
+    `- Largura das têmporas ÷ maçãs: ${br(f.temple)} (médio: ${br(FACE_REF.temple)})`,
+    `- Largura da mandíbula (na altura da boca) ÷ maçãs: ${br(f.jaw)} (médio: ${br(FACE_REF.jaw)})`,
+    `- Ângulo da mandíbula: ${Math.round(f.jaw_angle)}° (médio: ${FACE_REF.jaw_angle}°; menor = mais quadrada)`,
+  ]
+}
+
 export interface Answers {
   goals: Key<typeof GOALS>[]
   /** O objetivo nas palavras da pessoa. */
@@ -82,9 +193,11 @@ export interface Answers {
   length: Key<typeof LENGTH> | ''
   wants: Key<typeof WANTS>[]
   note: string
+  /** Medidas do rosto, só quando a pessoa aceitou medir (null = não mediu). */
+  face: FaceMeasures | null
 }
 
-export const EMPTY_ANSWERS: Answers = { goals: [], goal_text: '', chemical: '', chemical_kinds: [], chemical_when: '', heat: '', cut_now: '', length: '', wants: [], note: '' }
+export const EMPTY_ANSWERS: Answers = { goals: [], goal_text: '', chemical: '', chemical_kinds: [], chemical_when: '', heat: '', cut_now: '', length: '', wants: [], note: '', face: null }
 export const MAX_CUT_NOW = 200
 export const MAX_NOTE = 300
 export const MAX_GOAL = 300
@@ -109,6 +222,7 @@ export function cleanAnswers(raw: unknown): Answers {
     length: one(LENGTH, r.length),
     wants: many(WANTS, r.wants),
     note: line(r.note, MAX_NOTE),
+    face: cleanFace(r.face),
   }
 }
 
@@ -198,6 +312,8 @@ Como montar a ficha:
 - consider: até 5 sugestões concretas para o profissional, no tom de "vale considerar", coerentes com o que a pessoa quer do próximo corte. Quem decide é o profissional.
 - avoid: até 3 coisas a evitar, cada uma com o motivo em poucas palavras.
 - styles: até 3 cortes de referência para a pessoa pesquisar e mostrar, adequados ao cabelo, ao que ela quer e ao comprimento que ela pediu. name é o nome conhecido do corte; why diz em até 120 caracteres por que combina; search é o termo para buscar imagens (até 60 caracteres).
+- face (formato do rosto): só quando vierem as medidas do rosto. Junte as fotos de frente com as medidas: o comprimento já vem decidido pelos números e você não o contradiz (selfie de perto engana o olho e encurta o rosto); a parte mais larga e o desenho da mandíbula você confere nas fotos, lembrando que barba e bigode escondem o contorno e o cabelo pode cobrir a testa. shape é o formato principal; second, o vizinho quando o rosto fica entre dois (senão "nenhum"). features: até 3 traços úteis para o corte, curtos (ex.: entradas nas têmporas, testa alta, queixo marcado). why: até 2 frases simples. Sem medidas: shape e second "nenhum", features e why vazios, e não fale do rosto em nenhuma parte da ficha.
+- Com o formato do rosto, use-o junto com o cabelo e o objetivo em consider, avoid e styles (visagismo). Ex.: rosto alongado pede volume para os lados e algo caindo na testa e evita altura no topo com laterais raspadas; rosto redondo pede altura no topo e laterais mais baixas.
 - Use as notas e o clima só para separar o que é do cabelo do que é do dia (ar úmido arma o topo). Não cite notas numéricas.
 - Pelas fotos, não afirme nada sobre toque, hidratação, porosidade, cheiro ou fios brancos, e não faça diagnóstico do couro cabeludo: você não é médico.
 - Seja honesto: se algo não dá para saber com o que veio, não invente.`
@@ -222,6 +338,17 @@ export const REPORT_SCHEMA = {
     routine: { type: 'string' },
     consider: { type: 'array', items: { type: 'string' } },
     avoid: { type: 'array', items: { type: 'string' } },
+    face: {
+      type: 'object',
+      properties: {
+        shape: { type: 'string', enum: ['oval', 'redondo', 'quadrado', 'retangular', 'coracao', 'diamante', 'triangular', 'nenhum'] },
+        second: { type: 'string', enum: ['oval', 'redondo', 'quadrado', 'retangular', 'coracao', 'diamante', 'triangular', 'nenhum'] },
+        features: { type: 'array', items: { type: 'string' } },
+        why: { type: 'string' },
+      },
+      required: ['shape', 'second', 'features', 'why'],
+      additionalProperties: false,
+    },
     styles: {
       type: 'array',
       items: {
@@ -232,7 +359,7 @@ export const REPORT_SCHEMA = {
       },
     },
   },
-  required: ['hair_type', 'tendency', 'goal', 'evolution', 'traits', 'summary', 'zones', 'behavior', 'history', 'routine', 'consider', 'avoid', 'styles'],
+  required: ['hair_type', 'tendency', 'goal', 'evolution', 'traits', 'summary', 'zones', 'behavior', 'history', 'routine', 'consider', 'avoid', 'face', 'styles'],
   additionalProperties: false,
 } as const
 
@@ -255,6 +382,14 @@ export interface HairReportResult {
   consider: string[]
   avoid: string[]
   styles: { name: string; why: string; search: string }[]
+  /** O formato do rosto (só quando a pessoa mediu; falta nas versões antigas). */
+  face?: FaceReading
+}
+export interface FaceReading {
+  shape: FaceShape
+  second: FaceShape | null
+  features: string[]
+  why: string
 }
 
 const score = (s: PastAnalysis['scores']) => `definição ${s.definition}, frizz ${s.frizz_control}, volume ${s.volume}, dia 2 ${s.day2 ?? 'sem fotos'}`
@@ -263,6 +398,12 @@ const score = (s: PastAnalysis['scores']) => `definição ${s.definition}, frizz
 export function buildContent(input: ReportInput, past: PastAnalysis[]): unknown[] {
   const answers = answerLines(input.answers)
   const lines = ['O que a pessoa contou:', ...(answers.length ? answers.map((a) => `- ${a.label}: ${a.text}`) : ['- (não respondeu)'])]
+  if (input.answers.face) {
+    const f = input.answers.face
+    lines.push('', `Medidas do rosto (MediaPipe, no celular da pessoa; mediana de ${f.photos} fotos de frente):`, ...faceLines(f))
+  } else {
+    lines.push('', 'A pessoa não mediu o rosto: não fale do formato do rosto.')
+  }
   lines.push('', `Análises das finalizações, da mais antiga para a mais recente (${past.length}):`)
   for (const p of past) {
     const parts = [
@@ -294,7 +435,15 @@ export interface Turn {
 
 const list = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => line(x, max)).filter(Boolean).slice(0, n) : [])
 
-export function parseResult(turn: Turn): HairReportResult {
+function parseFace(v: unknown): FaceReading | undefined {
+  const o = (v ?? {}) as Record<string, unknown>
+  const isShape = (x: unknown): x is FaceShape => typeof x === 'string' && x in FACE_SHAPES
+  if (!isShape(o.shape)) return undefined
+  return { shape: o.shape, second: isShape(o.second) && o.second !== o.shape ? o.second : null, features: list(o.features, 3, 50), why: line(o.why, 300) }
+}
+
+/** `withFace`: a pessoa mediu o rosto. Sem medidas, o rosto não entra, diga a IA o que disser. */
+export function parseResult(turn: Turn, withFace = false): HairReportResult {
   if (turn.stop_reason === 'refusal') throw new ReportError('refused')
   const block = turn.content.find((b) => b.type === 'text' && b.text)
   if (!block?.text) throw new ReportError('ai_failed', `sem texto (stop=${turn.stop_reason})`)
@@ -327,5 +476,14 @@ export function parseResult(turn: Turn): HairReportResult {
       })
       .filter((s) => s.name)
       .slice(0, 3),
+    ...(withFace && parseFace(raw.face) ? { face: parseFace(raw.face) } : {}),
   }
+}
+
+/** "Oval alongado", "Redondo": o formato com o comprimento medido. */
+export function faceTitle(face: FaceReading, m: FaceMeasures | null): string {
+  const name = FACE_SHAPES[face.shape]
+  if (m?.length === 'longo' && face.shape !== 'retangular') return `${name} alongado`
+  if (m?.length === 'curto' && face.shape !== 'redondo') return `${name} mais curto`
+  return name
 }

@@ -122,6 +122,9 @@ test('trancada com 9: mostra quanto falta e o que vem na ficha', async ({ page }
   await expect(page.getByRole('button', { name: 'Gerar minha análise geral' })).toHaveCount(0)
 })
 
+// As fotos de teste são sintéticas, sem rosto: a medição não acha ninguém e segue sem medidas.
+const FACE_EXPECTED = null
+
 test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ page }) => {
   await analyzed(20, null)
   const calls = mockReport(page)
@@ -145,6 +148,9 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   await page.getByRole('button', { name: 'Ondas e cachos mais marcados' }).click()
   await page.getByRole('button', { name: 'Usar para a frente ou com franja' }).click()
   await expect(page.getByRole('button', { name: 'Ondas e cachos mais marcados' })).toHaveAttribute('aria-pressed', 'true')
+  // Rosto: só com o ok da pessoa, medido no aparelho.
+  await expect(page.getByRole('radiogroup', { name: 'Quer incluir o formato do rosto?' })).toBeVisible()
+  await page.getByRole('radio', { name: 'Sim, pode medir' }).click()
   await page.getByRole('button', { name: 'Gerar minha análise geral' }).click()
 
   await expect(page.getByRole('heading', { name: 'Ondulado 2C' })).toBeVisible()
@@ -160,6 +166,7 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
     length: 'same',
     wants: ['waves', 'fringe'],
     note: '',
+    face: FACE_EXPECTED,
   })
   // Fotos: os 3 ângulos do melhor dia 2 recente (dia 12) e frente e costas do seco da última (dia 20).
   expect(calls[0].images.map((i) => i.label)).toEqual([
@@ -174,6 +181,9 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   // A ficha
   await expect(page.getByText('tende a 3A no dia 2')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Seu objetivo' })).toContainText('Quero um cabelo prático')
+  const face = page.getByRole('region', { name: 'Formato do rosto' })
+  await expect(face).toContainText('tende a retangular')
+  await expect(face).toContainText('entradas nas têmporas')
   const zones = page.getByRole('region', { name: 'Por região' })
   await expect(zones.getByText('Nuca', { exact: true })).toBeVisible()
   await expect(zones).toContainText('Mais aberto e solto')
@@ -193,7 +203,7 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   const dl = await wait
   expect(dl.suggestedFilename()).toBe('Meu cabelo - ficha para o corte.pdf')
   const text = pdfText(readFileSync((await dl.path())!))
-  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'OBJETIVO', 'Quero um cabelo pr', 'Para o corte: Ondas e cachos', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'Selagem']) expect(text).toContain(t)
+  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'OBJETIVO', 'Quero um cabelo pr', 'Para o corte: Ondas e cachos', 'FORMATO DO ROSTO', 'Rosto oval', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'Selagem']) expect(text).toContain(t)
 
   // De volta ao início: o atalho mostra o tipo.
   await page.goto('./#/')
