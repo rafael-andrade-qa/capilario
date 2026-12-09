@@ -1069,7 +1069,12 @@ export async function hairReportPdf(opts: { banner: Banner; report: PdfHairRepor
     y += h + 10
   }
 
-  para(r.credit, { size: 8, color: MUTED, style: 'italic' })
+  // Crédito logo acima do rodapé da última página: não sobra sozinho numa página nova quando as
+  // fotos acabam no fim da página.
+  doc.setFont('helvetica', 'italic')
+  doc.setFontSize(7.5)
+  doc.setTextColor(...MUTED)
+  doc.text(doc.splitTextToSize(pdfSafe(r.credit), NOTE_W) as string[], MARGIN, PAGE_H - 13, { lineHeightFactor: 1.2 })
   footers(doc)
   return doc.output('blob')
 }

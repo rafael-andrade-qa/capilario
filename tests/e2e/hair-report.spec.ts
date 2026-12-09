@@ -203,7 +203,7 @@ test('com 10: perguntas simples, ficha da IA e PDF para o barbeiro', async ({ pa
   const dl = await wait
   expect(dl.suggestedFilename()).toBe('Meu cabelo - ficha para o corte.pdf')
   const text = pdfText(readFileSync((await dl.path())!))
-  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'OBJETIVO', 'Quero um cabelo pr', 'Para o corte: Ondas e cachos', 'FORMATO DO ROSTO', 'Rosto oval', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'Selagem']) expect(text).toContain(t)
+  for (const t of ['FICHA DO CABELO', 'Ondulado 2C', 'OBJETIVO', 'Quero um cabelo pr', 'Para o corte: Ondas e cachos', 'FORMATO DO ROSTO', 'Rosto oval', 'POR REGI', 'NUCA', 'HIST', 'VALE CONSIDERAR NO CORTE', 'Shag ondulado', 'Selagem', 'Leitura feita por IA']) expect(text).toContain(t)
 
   // De volta ao início: o atalho mostra o tipo.
   await page.goto('./#/')
