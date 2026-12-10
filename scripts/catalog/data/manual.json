@@ -1,7 +1,8 @@
 {
   "brands": [
     { "id": "zacca", "name": "Zacca", "audience": "masculino" },
-    { "id": "ntv", "name": "NTV Nativa e Ecológica", "audience": "geral" }
+    { "id": "ntv", "name": "NTV Nativa e Ecológica", "audience": "geral" },
+    { "id": "ess-trata", "name": "Ess.trata", "audience": "geral" }
   ],
   "products": [
     {
@@ -644,6 +645,22 @@
       "image_src": "https://wysuhvclwunsaoddskxf.supabase.co/storage/v1/object/public/catalog/p/ntv-mascara-acidificante-ph-2-5.webp",
       "source": "ntv.eco.br",
       "source_url": "https://lp.ntv.eco.br/wp-content/uploads/2025/03/Catalogo-Linha-Profissional-2025.pdf",
+      "popularity": 500
+    },
+    {
+      "id": "ess-trata-gel-hidratante-coco-babacu",
+      "brand_id": "ess-trata",
+      "name": "Gel Hidratante Coco Babaçu",
+      "retail_name": "Ess.trata (Esstrata) Cosméticos Naturais Gel Hidratante Coco Babaçu 500ml",
+      "line": null,
+      "category": "gel",
+      "audience": "unissex",
+      "hair_types": ["Normal ou todos os tipos"],
+      "eans": [],
+      "sizes": ["500ml"],
+      "image_src": "https://wysuhvclwunsaoddskxf.supabase.co/storage/v1/object/public/catalog/p/ess-trata-gel-hidratante-coco-babacu.webp",
+      "source": "rótulo do produto",
+      "source_url": null,
       "popularity": 500
     }
   ]
